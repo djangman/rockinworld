@@ -25,7 +25,8 @@ $todos_types = [
     'repeating' => 'Repeating',
     'traderdev' => 'TraderDev Tasks',
     'feature' => 'Feature Tasks',
-    'future'    => 'Future Tasks'
+    'future'    => 'Future Tasks',
+    'triage' => 'Triage Power'
 ];
 
 ?>
