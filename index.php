@@ -802,7 +802,7 @@ try {
 
       const span = document.createElement('span');
       // if type begins with "aaa" then use priTextClass, else use textClass
-      span.className = text.startsWith('GBC') ? cfg.priTextClass : cfg.textClass;
+      span.className = text.startsWith('Wha') ? cfg.priTextClass : cfg.textClass;
       span.textContent = text;
       span.title = 'Double-click to edit';
       span.addEventListener('dblclick', () => enterEdit(span, editRow, input));

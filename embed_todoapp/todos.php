@@ -16,7 +16,7 @@ $todos_when_options = [
     'Today', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
     'Next Monday', 'Next Tuesday', 'Next Wednesday', 'Next Thursday',
     'Next Friday', 'Next Saturday', 'Next Sunday',
-    'Next Weekend', 'Next Month',
+    'Next Weekend', 'Next Month', 'Sold House'
 ];
 // type value => section heading
 $todos_types = [
@@ -70,8 +70,12 @@ $todos_types = [
   background:linear-gradient(90deg,color-mix(in srgb,var(--sec) 14%,#fff),#fff 70%); border-top:1px solid var(--td-border); border-bottom:1px solid var(--td-border); border-left:5px solid var(--sec); }
 #td-app tbody[data-type=repeating] .td-sec-head th { --sec:#12a37f; }
 #td-app tbody[data-type=future] .td-sec-head th { --sec:#8a5cf6; }
+#td-app #td-sec-triage .td-sec-head th { background:#ff0; }
+#td-app #td-sec-triage .td-sec-head th > .td-sec-title { color:#f00; }
+#td-app #td-sec-triage .td-sec-count { display:inline-block; margin-left:.5rem; min-width:1.5rem; padding:0 .45rem; border-radius:999px; background:var(--sec,#3b6ef5); color:#fff; font-size:.75rem; line-height:1.4rem; text-align:center; vertical-align:middle; }
 #td-app .td-sec-count { display:inline-block; margin-left:.5rem; min-width:1.5rem; padding:0 .45rem; border-radius:999px; background:var(--sec,#3b6ef5); color:#fff; font-size:.75rem; line-height:1.4rem; text-align:center; vertical-align:middle; }
 #td-app .td-sec-empty td { text-align:center; color:var(--td-muted); font-style:italic; font-size:.9rem; padding:.9rem; }
+
 
 #td-app .td-check { width:44px; text-align:center; }
 #td-app .td-check input { width:18px; height:18px; cursor:pointer; accent-color:var(--td-accent); }
@@ -100,6 +104,10 @@ $todos_types = [
 #td-app .td-sub-item:not(.td-sub-draft) input[type=text] { border-color:transparent; background:transparent; }
 #td-app .td-sub-item:not(.td-sub-draft) input[type=text]:hover { border-color:var(--td-border); }
 #td-app .td-sub-item.td-sub-done input[type=text] { text-decoration:line-through; color:var(--td-muted); }
+#td-app .td-sub-promote { flex:none; padding:.25rem .4rem; border:1px solid var(--td-border); background:#fff; color:var(--td-muted); line-height:1; }
+#td-app .td-sub-promote:hover:not(:disabled) { background:#eef3ff; border-color:#c9d6fb; color:var(--td-accent); }
+#td-app .td-sub-promote:focus-visible { outline:3px solid #c9d6fb; }
+#td-app .td-sub-promote:disabled { opacity:.6; cursor:wait; }
 #td-app .td-sub-bullet { width:16px; text-align:center; color:#b4bbc9; flex:none; }
 #td-app .td-sub-save { background:var(--td-accent); color:#fff; font-weight:600; padding:.42rem .8rem; flex:none; }
 #td-app .td-sub-save:disabled { opacity:.6; cursor:wait; }
@@ -144,6 +152,8 @@ $todos_types = [
 @keyframes td-in { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
 @keyframes td-fade { from { opacity:0; } to { opacity:1; } }
 @keyframes td-pop { from { opacity:0; transform:scale(.94) translateY(8px); } to { opacity:1; transform:none; } }
+
+.vertical-space { height:1.5rem; }
 </style>
 
 <div id="td-app" data-backend="<?= htmlspecialchars($todos_backend_url, ENT_QUOTES) ?>">
@@ -191,6 +201,23 @@ $todos_types = [
     </tbody>
     <?php endforeach; ?>
   </table>
+    <div class="vertical-space"></div>
+    <div class="td-add td-add-bottom">
+      <input type="text" id="td-new-name-bottom" placeholder="What needs doing?" maxlength="255" autocomplete="off">
+      <select id="td-new-type-bottom" title="Type">
+        <?php foreach ($todos_types as $val => $label): ?>
+          <option value="<?= htmlspecialchars($val, ENT_QUOTES) ?>"><?= htmlspecialchars($label) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <select id="td-new-when-bottom" title="When">
+        <option value="">— No day —</option>
+        <?php foreach ($todos_when_options as $opt): ?>
+          <option value="<?= htmlspecialchars($opt, ENT_QUOTES) ?>"><?= htmlspecialchars($opt) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <button type="button" class="td-btn" id="td-add-btn-bottom">Add</button>
+    </div>
+
 </div>
 
 <script>
@@ -207,6 +234,10 @@ $todos_types = [
   var newType = document.getElementById('td-new-type');
   var newWhen = document.getElementById('td-new-when');
   var addBtn = document.getElementById('td-add-btn');
+  var bottomNewName = document.getElementById('td-new-name-bottom');
+  var bottomNewType = document.getElementById('td-new-type-bottom');
+  var bottomNewWhen = document.getElementById('td-new-when-bottom');
+  var bottomAddBtn = document.getElementById('td-add-btn-bottom');
   var clearBtn = document.getElementById('td-clear-btn');
   var clearLabel = document.getElementById('td-clear-label');
   var refreshBtn = document.getElementById('td-refresh-btn');
@@ -235,7 +266,8 @@ $todos_types = [
     'Next Sunday':    13,
     'Next Weekend':   14,
     'Next Month':     15,
-    '— No day —':     16,
+    'Sold House':     16,
+    '— No day —':     17,
   };
   var NO_DAY_RANK = 99;   // items with no "when" sort last
 
@@ -441,7 +473,23 @@ $todos_types = [
       }).catch(function (e) { ni.value = s.subtask_name; showError(e); });
     });
 
-    el.appendChild(cb); el.appendChild(ni);
+    var promote = mk('button', 'td-sub-promote', '↗');
+    promote.type = 'button';
+    promote.title = 'Convert to task';
+    promote.setAttribute('aria-label', 'Convert subtask to task');
+    promote.addEventListener('click', function () {
+      promote.disabled = true;
+      api('promote_subtask', { id: s.id }).then(function (res) {
+        t.subtasks = t.subtasks.filter(function (subtask) { return subtask.id !== s.id; });
+        todos.push(res.todo);
+        render(); clearErrors();
+      }).catch(function (e) {
+        promote.disabled = false;
+        showError(e);
+      });
+    });
+
+    el.appendChild(cb); el.appendChild(ni); el.appendChild(promote);
     return el;
   }
 
@@ -621,17 +669,27 @@ $todos_types = [
   }
 
   /* ---------- add ---------- */
-  function addTodo() {
-    var name = newName.value.trim();
-    if (!name) { newName.focus(); return; }
-    addBtn.disabled = true;
-    api('add', { todo_name: name, todo_when: newWhen.value, todo_type: newType.value }).then(function (res) {
+  function addTodo(nameInput, typeInput, whenInput, button) {
+    var name = nameInput.value.trim();
+    if (!name) { nameInput.focus(); return; }
+    button.disabled = true;
+    api('add', { todo_name: name, todo_when: whenInput.value, todo_type: typeInput.value }).then(function (res) {
       todos.push(res.todo); render();
-      newName.value = ''; newWhen.value = ''; newName.focus(); clearErrors();
-    }).catch(function (e) { showError(e, addTodo); }).then(function () { addBtn.disabled = false; });
+      nameInput.value = ''; whenInput.value = ''; nameInput.focus(); clearErrors();
+    }).catch(function (e) { showError(e, function () { addTodo(nameInput, typeInput, whenInput, button); }); })
+      .then(function () { button.disabled = false; });
   }
-  addBtn.addEventListener('click', addTodo);
-  newName.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addTodo(); } });
+  addBtn.addEventListener('click', function () { addTodo(newName, newType, newWhen, addBtn); });
+  bottomAddBtn.addEventListener('click', function () { addTodo(bottomNewName, bottomNewType, bottomNewWhen, bottomAddBtn); });
+  [newName, bottomNewName].forEach(function (input) {
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (input === newName) { addTodo(newName, newType, newWhen, addBtn); }
+        else { addTodo(bottomNewName, bottomNewType, bottomNewWhen, bottomAddBtn); }
+      }
+    });
+  });
 
   /* ---------- initial load ---------- */
   function stamp() {

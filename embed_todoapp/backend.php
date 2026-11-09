@@ -11,6 +11,7 @@
  *   POST action=add_subtask           todo_id, subtask_name
  *   POST action=update_subtask        id, subtask_name
  *   POST action=toggle_subtask        id, done (0|1)
+ *   POST action=promote_subtask       id
  *
  * Success: {"ok":true, ...}
  * Failure: {"ok":false,"error":{"type","title","message","hint"}}
@@ -37,10 +38,10 @@ const WHEN_OPTIONS = [
     'Today', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
     'Next Monday', 'Next Tuesday', 'Next Wednesday', 'Next Thursday',
     'Next Friday', 'Next Saturday', 'Next Sunday',
-    'Next Weekend', 'Next Month',
+    'Next Weekend', 'Next Month', 'Sold House', '— No day —'
 ];
 
-const TYPE_OPTIONS = ['normal', 'errand', 'repeating', 'traderdev', 'feature', 'future'];
+const TYPE_OPTIONS = ['normal', 'errand', 'repeating', 'traderdev', 'feature', 'future', 'triage'];
 
 function respond(array $payload, int $status = 200): never
 {
@@ -98,7 +99,7 @@ function clean_type(mixed $v): string
 {
     $v = trim((string)$v);
     if (!in_array($v, TYPE_OPTIONS, true)) {
-        fail('validation', 'Invalid type', 'To-do type must be normal, errand, repeating, feature or future.', '', 422);
+        fail('validation', 'Invalid type', 'To-do type must be normal, errand, repeating, feature, future or triage.', '', 422);
     }
     return $v;
 }
@@ -267,6 +268,39 @@ try {
             $done = ((string)($_POST['done'] ?? '0') === '1') ? 1 : 0;
             $pdo->prepare('UPDATE subtasks SET done = ? WHERE id = ?')->execute([$done, $id]);
             respond(['ok' => true, 'done' => $done === 1]);
+
+        case 'promote_subtask':
+            $id = need_id();
+            $pdo->beginTransaction();
+            $st = $pdo->prepare(
+                'SELECT s.subtask_name, s.done, t.todo_when, t.todo_type
+                 FROM subtasks s
+                 JOIN todos t ON t.id = s.todo_id
+                 WHERE s.id = ?
+                 FOR UPDATE'
+            );
+            $st->execute([$id]);
+            $subtask = $st->fetch();
+            if (!$subtask) {
+                fail('validation', 'Item not found', 'That subtask no longer exists, so it can\'t be converted.', 'Reload the list and try again.', 404);
+            }
+            $next = (int)$pdo->query('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM todos')->fetchColumn();
+            $insert = $pdo->prepare(
+                'INSERT INTO todos (todo_name, todo_when, todo_type, done, sort_order) VALUES (?, ?, ?, ?, ?)'
+            );
+            $insert->execute([
+                $subtask['subtask_name'],
+                $subtask['todo_when'],
+                $subtask['todo_type'],
+                (int)$subtask['done'],
+                $next,
+            ]);
+            $todoId = (int)$pdo->lastInsertId();
+            $pdo->prepare('DELETE FROM subtasks WHERE id = ?')->execute([$id]);
+            $pdo->commit();
+            $row = $pdo->prepare('SELECT * FROM todos WHERE id = ?');
+            $row->execute([$todoId]);
+            respond(['ok' => true, 'todo' => row_out($row->fetch())]);
 
         default:
             fail('validation', 'Unknown action', 'The requested action does not exist.', '', 400);
