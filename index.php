@@ -123,6 +123,16 @@ try {
     margin: 0 0 22px;
     letter-spacing: 0.3px;
   }
+  <!-- ── CURRENTLY WATCHING ───────────────────────────── -->
+  <section aria-labelledby="currently-watching-title" style="max-width: 900px; margin: 30px auto; padding: 28px; border-radius: 18px; background: linear-gradient(135deg, #171b3d, #343a70); box-shadow: 0 10px 28px rgba(20, 24, 60, 0.22); color: #fff;">
+    <h2 id="currently-watching-title" style="margin: 0 0 8px; color: #fff; font-size: 28px;">Currently Watching</h2>
+    <p style="margin: 0 0 20px; color: #d9defd;">My current TV lineup</p>
+    <ul style="display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none;">
+      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">Show title 1</li>
+      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">Show title 2</li>
+      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">Show title 3</li>
+    </ul>
+  </section>
   .sentence-item { margin-bottom: 18px; }
   .sentence-text {
     font-size: 22px;
@@ -570,6 +580,10 @@ try {
     </div>
     
   </div>
+
+
+
+
 
   <!-- ── SEPARATOR ─────────────────────────────────────── -->
   <div class="separator"><img src="images/separator1.png" alt=""/></div>
