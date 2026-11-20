@@ -569,17 +569,19 @@ $todos_types = [
     c.appendChild(cb);
 
     var n = document.createElement('td'); n.className = 'td-name';
-    var ni = document.createElement('input'); ni.type = 'text'; ni.value = t.todo_name; ni.maxLength = 255;
+    var ni = document.createElement('input'); ni.type = 'text'; ni.value = t.todo_name; ni.title = t.todo_name; ni.maxLength = 255;
+    function setName(value) { ni.value = value; ni.title = value; }
+    ni.addEventListener('input', function () { ni.title = ni.value; });
     ni.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { ni.blur(); }
-      if (e.key === 'Escape') { ni.value = t.todo_name; ni.blur(); }
+      if (e.key === 'Escape') { setName(t.todo_name); ni.blur(); }
     });
     ni.addEventListener('change', function () {
       var v = ni.value.trim();
-      if (!v) { ni.value = t.todo_name; return; }
+      if (!v) { setName(t.todo_name); return; }
       api('update', { id: t.id, todo_name: v }).then(function () {
-        t.todo_name = v; ni.value = v; clearErrors();
-      }).catch(function (e) { ni.value = t.todo_name; showError(e); });
+        t.todo_name = v; setName(v); clearErrors();
+      }).catch(function (e) { setName(t.todo_name); showError(e); });
     });
     n.appendChild(ni);
 
