@@ -24,7 +24,7 @@ $linkSections = [
     'nightbreath' => [
         'title' => 'Fun Busy List for Brain-Fun Activity',
         'links' => [
-            'https://aged-bead-b64.notion.site/40cadbd485468027b807c492507860dd?v=40cadbd48546803aa916000c0dddb8e8&source=copy_link' => 'Notion Page'
+            'https://aged-bead-b64.notion.site/Ongoing-Fun-Filled-Queue-41badbd4854680c8996bfdb633498952' => 'Notion Page'
         ],
     ],
     'cool_cribs' => [
@@ -136,7 +136,11 @@ function renderSavedLinkList($rawText, $sectionKey) {
     return '<ul class="card__saved-list">' . implode('', $items) . '</ul>';
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST'
+    && (isset($_POST['add_button']) || isset($_POST['remove_link']))
+) {
     foreach ($sectionKeys as $key => $label) {
         $entries = parseLinkEntries($savedLinks[$key] ?? '');
 
@@ -166,6 +170,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $savedLinks[$key] = implode("\n", $entries);
         persistLinkSection($pdo2, $key, $savedLinks[$key]);
+    }
+
+    if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
+        $renderedSections = [];
+        foreach ($sectionKeys as $key => $label) {
+            $renderedSections[$key] = renderSavedLinkList($savedLinks[$key] ?? '', $key);
+        }
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => true,
+            'sections' => $renderedSections,
+        ]);
+        exit;
     }
 }
 ?>
@@ -342,6 +360,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     font-style: italic;
   }
 
+  .link-save-status {
+    min-height: 1.2em;
+    margin: 8px 0 0;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
   .link-editor {
     margin-top: 12px;
   }
@@ -388,10 +413,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
 
 <div class="email-wrap">
-  <form method="POST" action="<?php echo htmlspecialchars($_SERVER['REQUEST_URI']); ?>">
+  <form method="POST" action="<?php echo htmlspecialchars($_SERVER['REQUEST_URI']); ?>" id="link-editor-form">
     <div class="grid">
       <?php foreach ($linkSections as $sectionKey => $section): ?>
-        <div class="card">
+        <div class="card" data-section-key="<?php echo htmlspecialchars($sectionKey, ENT_QUOTES, 'UTF-8'); ?>">
         <p class="card__header"><?php echo htmlspecialchars($section['title']); ?></p>
         <div class="card__subline"></div>
         <ul class="card__list">
@@ -413,14 +438,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <div class="card__saved">
             <p class="card__saved-label">Saved links</p>
-            <?php echo renderSavedLinkList($savedLinks[$sectionKey] ?? '', $sectionKey); ?>
+            <div class="card__saved-content"><?php echo renderSavedLinkList($savedLinks[$sectionKey] ?? '', $sectionKey); ?></div>
           </div>
+          <p class="link-save-status" role="status" aria-live="polite"></p>
         </div>
       </div>
     <?php endforeach; ?>
     </div>
   </form>
 </div>
+
+<script>
+  (() => {
+    const form = document.getElementById('link-editor-form');
+    if (!form) return;
+
+    form.addEventListener('submit', async (event) => {
+      const source = event.submitter || document.activeElement;
+      const card = source && source.closest ? source.closest('.card') : null;
+      const submitter = source && source.matches && source.matches('button[type="submit"]')
+        ? source
+        : card && card.querySelector('.link-input-row button[type="submit"]');
+
+      if (!card || !submitter || !submitter.name) return;
+
+      event.preventDefault();
+
+      const status = card.querySelector('.link-save-status');
+      const savedContent = card.querySelector('.card__saved-content');
+      const buttons = form.querySelectorAll('button[type="submit"]');
+      const formData = new FormData(form);
+      formData.append(submitter.name, submitter.value);
+      buttons.forEach((button) => {
+        button.disabled = true;
+      });
+      status.textContent = 'Saving...';
+
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          body: formData,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const result = await response.json();
+
+        if (!response.ok || !result.success || !Object.prototype.hasOwnProperty.call(result.sections, card.dataset.sectionKey)) {
+          throw new Error('Unable to save this link.');
+        }
+
+        savedContent.innerHTML = result.sections[card.dataset.sectionKey];
+        const addInput = card.querySelector('.link-input-row input');
+        if (submitter.name.indexOf('add_button[') === 0 && addInput) {
+          addInput.value = '';
+        }
+        status.textContent = 'Saved.';
+      } catch (error) {
+        status.textContent = 'Could not save link. Please try again.';
+      } finally {
+        buttons.forEach((button) => {
+          button.disabled = false;
+        });
+      }
+    });
+  })();
+</script>
 
 </body>
 </html>

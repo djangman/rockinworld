@@ -103,6 +103,7 @@ $todos_types = [
 #td-app .td-sub-item input[type=text] { flex:1 1 auto; min-width:0; }
 #td-app .td-sub-item:not(.td-sub-draft) input[type=text] { border-color:transparent; background:transparent; }
 #td-app .td-sub-item:not(.td-sub-draft) input[type=text]:hover { border-color:var(--td-border); }
+#td-app .td-sub-item.td-sub-done { display:none; }
 #td-app .td-sub-item.td-sub-done input[type=text] { text-decoration:line-through; color:var(--td-muted); }
 #td-app .td-sub-promote { flex:none; padding:.25rem .4rem; border:1px solid var(--td-border); background:#fff; color:var(--td-muted); line-height:1; }
 #td-app .td-sub-promote:hover:not(:disabled) { background:#eef3ff; border-color:#c9d6fb; color:var(--td-accent); }
@@ -113,6 +114,7 @@ $todos_types = [
 #td-app .td-sub-save:disabled { opacity:.6; cursor:wait; }
 #td-app .td-sub-add { background:transparent; color:var(--td-accent); font-weight:600; border:1px dashed #b9c8f5; padding:.4rem .85rem; margin-top:.2rem; }
 #td-app .td-sub-add:hover { background:#eef3ff; }
+
 
 /* error banner */
 #td-app .td-error { display:flex; gap:.8rem; align-items:flex-start; margin:0 0 1rem; padding:.9rem 1rem; border-radius:12px;

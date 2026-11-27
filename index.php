@@ -1,4 +1,14 @@
 <?php
+if (
+  $_SERVER['REQUEST_METHOD'] === 'POST'
+  && isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+  && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest'
+  && (isset($_POST['add_button']) || isset($_POST['remove_link']))
+) {
+  require __DIR__ . '/links.php';
+  exit;
+}
+
 $goodsleep = '';
 $goodsleepStatus = '';
 $sitepwstuff = '';
@@ -86,6 +96,7 @@ try {
     $sitepwstuffStatus = 'Database connection failed.';
   }
 }
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -578,16 +589,28 @@ try {
     <p style="margin: 0 0 20px; color: #d9defd;">My current TV lineup</p>
     <ul style="display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none;">
       <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        SuperGirl - Dec 14
+        Mayor of Kingstown
       </li>
       <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Castle Rock - Dec 14
+        Movies: Norm documentary, Decoy Plane, Bourne Legacy, one last order
       </li>
       <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Legends of Tomorrow - September 2, 2027
+        Ragnarok
       </li>
       <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        The Flash - November 28, 2028
+        Dexter
+      </li>
+      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
+        Dynasty the Murdocks
+      </li>
+      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
+        Dynasty
+      </li>
+      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
+        Fall of El Mayo
+      </li>
+      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
+        Hannibal
       </li>
     </ul>
   </section>
