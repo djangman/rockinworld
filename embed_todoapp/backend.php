@@ -10,6 +10,7 @@
  *   POST action=delete_done           (deletes every to-do marked done, plus their subtasks)
  *   POST action=add_subtask           todo_id, subtask_name
  *   POST action=update_subtask        id, subtask_name
+ *   POST action=update_subtask_priority id, priority (1-5)
  *   POST action=toggle_subtask        id, done (0|1)
  *   POST action=promote_subtask       id
  *
@@ -20,6 +21,7 @@
  */
 declare(strict_types=1);
 include __DIR__ . '/db_values.php';
+
 
 // ---- CONFIGURATION: edit these ------------------------------------------
 define('DB_HOST', $db_config_array['DB_HOST']);
@@ -80,6 +82,8 @@ function sub_out(array $r): array
         'todo_id'      => (int)$r['todo_id'],
         'subtask_name' => (string)$r['subtask_name'],
         'done'         => (int)$r['done'] === 1,
+        'priority'     => (int)$r['priority'],
+        'sort_order'   => (int)$r['sort_order'],
     ];
 }
 
@@ -114,6 +118,15 @@ function clean_name(mixed $v, string $label = 'to-do item'): string
         fail('validation', 'Name too long', 'A name can be at most 255 characters.', '', 422);
     }
     return $v;
+}
+
+function clean_subtask_priority(mixed $v): int
+{
+    $priority = filter_var($v, FILTER_VALIDATE_INT);
+    if ($priority === false || $priority < 1 || $priority > 5) {
+        fail('validation', 'Invalid priority', 'Subtask priority must be an integer from 1 to 5.', '', 422);
+    }
+    return $priority;
 }
 
 function need_id(string $key = 'id'): int
@@ -171,15 +184,19 @@ try {
     );
 
     // Upgrade path for tables created before todo_type existed (needs ALTER privilege once).
-    if (!$pdo->query("SHOW COLUMNS FROM todos LIKE 'todo_type'")->fetch()) {
-        $pdo->exec("ALTER TABLE todos ADD COLUMN todo_type VARCHAR(10) NOT NULL DEFAULT 'normal' AFTER todo_when");
-    }
+    // if (!$pdo->query("SHOW COLUMNS FROM todos LIKE 'todo_type'")->fetch()) {
+    //     $pdo->exec("ALTER TABLE todos ADD COLUMN todo_type VARCHAR(10) NOT NULL DEFAULT 'normal' AFTER todo_when");
+    // }
+
+    // if (!$pdo->query("SHOW COLUMNS FROM subtasks LIKE 'priority'")->fetch()) {
+    //     $pdo->exec("ALTER TABLE subtasks ADD COLUMN priority TINYINT UNSIGNED NOT NULL DEFAULT 3 AFTER done");
+    // }
 
     switch ($action) {
         case 'list':
             $rows = $pdo->query('SELECT * FROM todos ORDER BY id ASC')->fetchAll();
             $subs = [];
-            foreach ($pdo->query('SELECT * FROM subtasks ORDER BY sort_order ASC, id ASC') as $s) {
+            foreach ($pdo->query('SELECT * FROM subtasks ORDER BY priority ASC, sort_order ASC, id ASC') as $s) {
                 $subs[(int)$s['todo_id']][] = sub_out($s);
             }
             respond(['ok' => true, 'todos' => array_map(
@@ -262,6 +279,12 @@ try {
             $name = clean_name($_POST['subtask_name'] ?? '', 'subtask');
             $pdo->prepare('UPDATE subtasks SET subtask_name = ? WHERE id = ?')->execute([$name, $id]);
             respond(['ok' => true]);
+
+        case 'update_subtask_priority':
+            $id = need_id();
+            $priority = clean_subtask_priority($_POST['priority'] ?? null);
+            $pdo->prepare('UPDATE subtasks SET priority = ? WHERE id = ?')->execute([$priority, $id]);
+            respond(['ok' => true, 'priority' => $priority]);
 
         case 'toggle_subtask':
             $id   = need_id();

@@ -103,6 +103,7 @@ $todos_types = [
 #td-app .td-sub-item input[type=text] { flex:1 1 auto; min-width:0; }
 #td-app .td-sub-item:not(.td-sub-draft) input[type=text] { border-color:transparent; background:transparent; }
 #td-app .td-sub-item:not(.td-sub-draft) input[type=text]:hover { border-color:var(--td-border); }
+#td-app .td-sub-item select.td-sub-priority { flex:none; width:4.2rem; padding:.35rem .4rem; }
 #td-app .td-sub-item.td-sub-done { display:none; }
 #td-app .td-sub-item.td-sub-done input[type=text] { text-decoration:line-through; color:var(--td-muted); }
 #td-app .td-sub-promote { flex:none; padding:.25rem .4rem; border:1px solid var(--td-border); background:#fff; color:var(--td-muted); line-height:1; }
@@ -450,6 +451,14 @@ $todos_types = [
     b.classList.toggle('td-hide', !txt);
   }
 
+  function sortSubtasks(t) {
+    t.subtasks.sort(function (a, b) {
+      return (Number(a.priority || 3) - Number(b.priority || 3)) ||
+        (Number(a.sort_order || 0) - Number(b.sort_order || 0)) ||
+        (a.id - b.id);
+    });
+  }
+
   // A saved subtask: checkbox + editable name.
   function buildSubItem(t, s) {
     var el = mk('div', 'td-sub-item' + (s.done ? ' td-sub-done' : ''));
@@ -475,6 +484,39 @@ $todos_types = [
       }).catch(function (e) { ni.value = s.subtask_name; showError(e); });
     });
 
+    var priority = document.createElement('select');
+    priority.className = 'td-sub-priority';
+    priority.disabled = !!s.prioritySaving;
+    priority.title = 'Subtask priority';
+    priority.setAttribute('aria-label', 'Priority for ' + s.subtask_name);
+    for (var value = 1; value <= 5; value++) {
+      var option = document.createElement('option');
+      option.value = String(value);
+      option.textContent = String(value);
+      option.selected = value === Number(s.priority || 3);
+      priority.appendChild(option);
+    }
+    priority.addEventListener('change', function () {
+      var previousPriority = Number(s.priority || 3);
+      var nextPriority = Number(priority.value);
+      if (nextPriority === previousPriority) { return; }
+      s.priority = nextPriority;
+      s.prioritySaving = true;
+      sortSubtasks(t);
+      render();
+      api('update_subtask_priority', { id: s.id, priority: nextPriority }).then(function () {
+        s.prioritySaving = false;
+        clearErrors();
+        render();
+      }).catch(function (e) {
+        s.priority = previousPriority;
+        s.prioritySaving = false;
+        sortSubtasks(t);
+        render();
+        showError(e);
+      });
+    });
+
     var promote = mk('button', 'td-sub-promote', '↗');
     promote.type = 'button';
     promote.title = 'Convert to task';
@@ -491,12 +533,12 @@ $todos_types = [
       });
     });
 
-    el.appendChild(cb); el.appendChild(ni); el.appendChild(promote);
+    el.appendChild(cb); el.appendChild(ni); el.appendChild(priority); el.appendChild(promote);
     return el;
   }
 
   // A blank entry form for one new subtask. Saved with Enter or the Save button.
-  function buildDraft(t, list) {
+  function buildDraft(t) {
     var el = mk('div', 'td-sub-item td-sub-draft');
     el.appendChild(mk('span', 'td-sub-bullet', '•'));
     var input = document.createElement('input'); input.type = 'text'; input.maxLength = 255;
@@ -510,8 +552,8 @@ $todos_types = [
       save.disabled = true;
       api('add_subtask', { todo_id: t.id, subtask_name: v }).then(function (res) {
         t.subtasks.push(res.subtask);
-        list.appendChild(buildSubItem(t, res.subtask));
-        el.remove(); updateBadge(t); clearErrors();
+        sortSubtasks(t);
+        render(); updateBadge(t); clearErrors();
       }).catch(function (e) {
         save.disabled = false; showError(e, commit);
       });
@@ -525,6 +567,7 @@ $todos_types = [
     return el;
   }
 
+  
   // The expanded row under a to-do.
   function buildSubRow(t) {
     t.subtasks = t.subtasks || [];
@@ -535,11 +578,12 @@ $todos_types = [
     var drafts = mk('div', 'td-sub-drafts');
     var add = mk('button', 'td-sub-add', '+ Add subtask'); add.type = 'button';
 
+    sortSubtasks(t);
     t.subtasks.forEach(function (s) { list.appendChild(buildSubItem(t, s)); });
-    if (!t.subtasks.length) { drafts.appendChild(buildDraft(t, list)); }   // nothing yet: show one blank form
+    if (!t.subtasks.length) { drafts.appendChild(buildDraft(t)); }   // nothing yet: show one blank form
 
     add.addEventListener('click', function () {
-      var d = buildDraft(t, list);
+      var d = buildDraft(t);
       drafts.appendChild(d);
       d.querySelector('input').focus();
     });
