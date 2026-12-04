@@ -593,7 +593,7 @@ try {
         Mayor of Kingstown
       </li>
       <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Movies: Norm documentary, Decoy Plane, Bourne Legacy, one last order
+        Movies: Decoy Plane, Bourne Legacy
       </li>
       <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
         Ragnarok
@@ -851,6 +851,7 @@ try {
       // if type begins with "aaa" then use priTextClass, else use textClass
       span.className = text.startsWith('Focus:') ? cfg.priTextClass : cfg.textClass;
       span.textContent = text;
+      if (cfg.multiline) span.style.whiteSpace = 'pre-line';
       span.title = 'Double-click to edit';
       
       span.addEventListener('dblclick', () => enterEdit(span, editRow, input));
@@ -859,12 +860,15 @@ try {
       editRow.className    = cfg.editClass;
       editRow.style.display = 'none';
 
-      const input = document.createElement('input');
-      input.type      = 'text';
+      const input = document.createElement(cfg.multiline ? 'textarea' : 'input');
+      if (!cfg.multiline) input.type = 'text';
       input.className = cfg.inputClass;
       input.value     = text;
       input.addEventListener('keydown', e => {
-        if (e.key === 'Enter')  saveBtn.click();
+        if (e.key === 'Enter' && (!cfg.multiline || e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          saveBtn.click();
+        }
         if (e.key === 'Escape') exitEdit(span, editRow);
       });
 
@@ -936,8 +940,11 @@ try {
     `;
 
 
+
+
     EditableList({
       type        : 'sentences',
+      multiline   : true,
       containerId : 'sentences-container',
       itemTag     : 'div',
       itemClass   : 'sentence-item',

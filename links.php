@@ -16,11 +16,18 @@ $sectionKeys = [
     'awesome_ride' => 'My Awesome Ride!',
     'watches_style' => 'Watches & Style',
     'fitness' => 'Women and my Fitness',
-    'nightbreath' => 'Fun Busy List'
+    'nightbreath' => 'Fun Busy List',
+    'shopping_splurge' => 'Shopping Splurge'
 ];
 
 
 $linkSections = [
+    'shopping_splurge' => [
+        'title' => 'The Super Fun Lifestyle I love to live.',
+        'links' => [
+            '' => ''
+        ],
+    ],
     'nightbreath' => [
         'title' => 'Fun Busy List for Brain-Fun Activity',
         'links' => [
@@ -411,6 +418,7 @@ if (
 </style>
 </head>
 <body>
+    
 
 <div class="email-wrap">
   <form method="POST" action="<?php echo htmlspecialchars($_SERVER['REQUEST_URI']); ?>" id="link-editor-form">
@@ -419,11 +427,13 @@ if (
         <div class="card" data-section-key="<?php echo htmlspecialchars($sectionKey, ENT_QUOTES, 'UTF-8'); ?>">
         <p class="card__header"><?php echo htmlspecialchars($section['title']); ?></p>
         <div class="card__subline"></div>
-        <ul class="card__list">
-          <?php foreach ($section['links'] as $url => $label): ?>
-            <li><a href="<?php echo htmlspecialchars($url, ENT_QUOTES, 'UTF-8'); ?>" target="_blank"><?php echo htmlspecialchars($label, ENT_QUOTES, 'UTF-8'); ?></a></li>
-          <?php endforeach; ?>
-        </ul>
+        <?php if ($sectionKey !== 'shopping_splurge'): ?>
+          <ul class="card__list">
+            <?php foreach ($section['links'] as $url => $label): ?>
+              <li><a href="<?php echo htmlspecialchars($url, ENT_QUOTES, 'UTF-8'); ?>" target="_blank"><?php echo htmlspecialchars($label, ENT_QUOTES, 'UTF-8'); ?></a></li>
+            <?php endforeach; ?>
+          </ul>
+        <?php endif; ?>
 
         <div class="link-editor">
           <div class="link-editor__header">
