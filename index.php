@@ -444,8 +444,9 @@ try {
       <strong style="color: blue;">The Most Important Priorities</strong>
       <ul>
         <li>LOVE my new rental life!!!  Taking soo many walks on the street.</li>
+        <li>Reason for trading knowledge - to simply leverage the lavish sum of money I already have to keep increasing it even more.</li>
         <li>LOVE my new home-made ElectroLyte Drink Gig!  This is a forever fucking thing.</li>
-        <li>Workout and go Fast-Five, and then OMAD!!! For Years!</li>
+        <li>Okay, so my new Regimen!  Myo-Rep Workout 2x a Week.  And ADF, skipping between 3x a week and 2x a week. Boss mode baby!</li>
         <li>Nofap, Meditation, Regular Focusing</li>
         <li>Being the Identity of The Fulfilled Steve that is on a perpetual Vacation, with the Fun, Big Stuff even if the outside is not pleasing today!</li>
         <li>There is no concern over the outcome of any actions I'm taking. All I need to do is feel grateful for the end outcome, and take action in the NOW with bliss and peace and joy.</li>
