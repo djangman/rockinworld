@@ -4,12 +4,12 @@ $pdo2 = new PDO('mysql:host=localhost;dbname=skwazlwj_notesync;charset=utf8', 's
 
 $pdo2->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-$pdo2->exec("CREATE TABLE IF NOT EXISTS rockinworld_link_sections (
-  section_key VARCHAR(64) NOT NULL,
-  links_text TEXT NOT NULL,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (section_key)
-)");
+// $pdo2->exec("CREATE TABLE IF NOT EXISTS rockinworld_link_sections (
+//   section_key VARCHAR(64) NOT NULL,
+//   links_text TEXT NOT NULL,
+//   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+//   PRIMARY KEY (section_key)
+// )");
 
 $sectionKeys = [
     'cool_cribs' => 'Cool Cribs',
@@ -418,7 +418,7 @@ if (
 </style>
 </head>
 <body>
-    
+
 
 <div class="email-wrap">
   <form method="POST" action="<?php echo htmlspecialchars($_SERVER['REQUEST_URI']); ?>" id="link-editor-form">
@@ -447,7 +447,7 @@ if (
           </div>
 
           <div class="card__saved">
-            <p class="card__saved-label">Saved links</p>
+            <!-- <p class="card__saved-label">Saved links</p> -->
             <div class="card__saved-content"><?php echo renderSavedLinkList($savedLinks[$sectionKey] ?? '', $sectionKey); ?></div>
           </div>
           <p class="link-save-status" role="status" aria-live="polite"></p>
