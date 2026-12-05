@@ -9,6 +9,12 @@ if (
   exit;
 }
 
+$isWatchlistSave = $_SERVER['REQUEST_METHOD'] === 'POST'
+  && isset($_GET['watchlist'])
+  && $_GET['watchlist'] === 'save';
+$watchlistRows = [];
+$watchlistStatus = '';
+
 $goodsleep = '';
 $goodsleepStatus = '';
 $sitepwstuff = '';
@@ -21,6 +27,94 @@ try {
     getenv('DB_PASSWORD') ?: 'z7PXBkkJ4JYE',
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
   );
+
+  if ($isWatchlistSave) {
+    header('Content-Type: application/json; charset=utf-8');
+    $payload = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($payload) || !isset($payload['items']) || !is_array($payload['items'])) {
+      http_response_code(400);
+      echo json_encode(['success' => false, 'error' => 'Invalid watchlist data.']);
+      exit;
+    }
+
+    $items = [];
+    foreach ($payload['items'] as $row) {
+      if (
+        !is_array($row)
+        || !isset($row['item'])
+        || !is_string($row['item'])
+        || !isset($row['priority'])
+        || !in_array($row['priority'], [0, 1], true)
+      ) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Each item needs text and a valid section.']);
+        exit;
+      }
+
+      $item = trim($row['item']);
+      $length = preg_match_all('/./us', $item, $matches);
+      if ($item === '' || $length === false || $length > 100) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Items must contain 1 to 100 characters.']);
+        exit;
+      }
+
+      $id = $row['id'] ?? null;
+      if ($id !== null && (!is_int($id) || $id < 1)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Invalid item identifier.']);
+        exit;
+      }
+      $items[] = ['id' => $id, 'item' => $item, 'priority' => $row['priority']];
+    }
+
+    try {
+      $pdo->beginTransaction();
+      $existingIds = array_map('intval', $pdo->query('SELECT id FROM queued_up_tvmovies')->fetchAll(PDO::FETCH_COLUMN));
+      $existingIdSet = array_fill_keys($existingIds, true);
+      $submittedIds = [];
+      $update = $pdo->prepare('UPDATE queued_up_tvmovies SET item = ?, priority = ? WHERE id = ?');
+      $insert = $pdo->prepare('INSERT INTO queued_up_tvmovies (item, priority) VALUES (?, ?)');
+
+      foreach ($items as $row) {
+        if ($row['id'] === null) {
+          $insert->execute([$row['item'], $row['priority']]);
+          continue;
+        }
+        if (!isset($existingIdSet[$row['id']]) || isset($submittedIds[$row['id']])) {
+          throw new InvalidArgumentException('Invalid or duplicate item identifier.');
+        }
+        $submittedIds[$row['id']] = true;
+        $update->execute([$row['item'], $row['priority'], $row['id']]);
+      }
+
+      $delete = $pdo->prepare('DELETE FROM queued_up_tvmovies WHERE id = ?');
+      foreach ($existingIds as $id) {
+        if (!isset($submittedIds[$id])) {
+          $delete->execute([$id]);
+        }
+      }
+      $pdo->commit();
+
+      $savedRows = $pdo->query('SELECT id, item, priority FROM queued_up_tvmovies ORDER BY priority DESC, id ASC')->fetchAll();
+      echo json_encode(['success' => true, 'items' => $savedRows]);
+    } catch (Throwable $e) {
+      if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+      }
+      error_log('[rockinworld] watchlist save failed: ' . $e->getMessage());
+      http_response_code(500);
+      echo json_encode(['success' => false, 'error' => 'Could not save the watchlist.']);
+    }
+    exit;
+  }
+
+  try {
+    $watchlistRows = $pdo->query('SELECT id, item, priority FROM queued_up_tvmovies ORDER BY priority DESC, id ASC')->fetchAll();
+  } catch (Throwable $e) {
+    error_log('[rockinworld] watchlist load failed: ' . $e->getMessage());
+    $watchlistStatus = 'Could not load the watchlist.';
+  }
 
   if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['goodsleep'])) {
     $goodsleep = trim($_POST['goodsleep']);
@@ -91,6 +185,12 @@ try {
     $sitepwstuffStatus = 'Database operation failed.';
   }
 } catch (Throwable $e) {
+  if ($isWatchlistSave) {
+    header('Content-Type: application/json; charset=utf-8');
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => 'Database connection failed.']);
+    exit;
+  }
   $goodsleepStatus = 'Database connection failed.';
   if ($sitepwstuffStatus === '') {
     $sitepwstuffStatus = 'Database connection failed.';
@@ -113,6 +213,29 @@ try {
 
   /* ── Layout wrapper ── */
   .email-wrap { max-width: 600px; margin: 0 auto; background: #fff; }
+  .watchlist-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .watchlist-edit-toggle {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 42px; height: 42px; padding: 8px; border: 1px solid rgba(255,255,255,.55);
+    border-radius: 10px; background: rgba(255,255,255,.12); color: #fff; cursor: pointer;
+  }
+  .watchlist-edit-toggle:hover { background: rgba(255,255,255,.22); }
+  .watchlist-edit-toggle:focus-visible, .watchlist-control:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .watchlist-group { margin-top: 24px; }
+  .watchlist-group h3 { margin: 0 0 12px; color: #fff; font-size: 19px; }
+  .watchlist-items { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .watchlist-chip { padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600; }
+  .watchlist-edit-item { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .watchlist-input, .watchlist-add-input {
+    min-width: 0; padding: 9px 12px; border: 1px solid rgba(255,255,255,.65);
+    border-radius: 8px; background: #fff; color: #171b3d; font: inherit;
+  }
+  .watchlist-input { flex: 1; }
+  .watchlist-control { padding: 8px 12px; border: 1px solid rgba(255,255,255,.55); border-radius: 8px; background: rgba(255,255,255,.14); color: #fff; font: inherit; cursor: pointer; }
+  .watchlist-control:hover { background: rgba(255,255,255,.25); }
+  .watchlist-add-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .watchlist-add-row[hidden], .watchlist-edit-icon[hidden], .watchlist-save-icon[hidden] { display: none; }
+  .watchlist-status { min-height: 1.2em; margin: 12px 0 0; color: #d9defd; font-size: 13px; }
 
   /* ── Basics Section ── */
   .basics-section {
@@ -585,35 +708,39 @@ try {
   </div>
 
 <!-- ── CURRENTLY WATCHING ───────────────────────────── -->
-  <section aria-labelledby="currently-watching-title" style="max-width: 900px; margin: 30px auto; padding: 28px; border-radius: 18px; background: linear-gradient(135deg, #171b3d, #343a70); box-shadow: 0 10px 28px rgba(20, 24, 60, 0.22); color: #fff;">
-    <h2 id="currently-watching-title" style="margin: 0 0 8px; color: #fff; font-size: 28px;">Currently Watching</h2>
-    <p style="margin: 0 0 20px; color: #d9defd;">My current TV lineup</p>
-    <ul style="display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none;">
-      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Mayor of Kingstown
-      </li>
-      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Movies: Decoy Plane, Bourne Legacy
-      </li>
-      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Ragnarok
-      </li>
-      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Dexter
-      </li>
-      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Dynasty the Murdocks
-      </li>
-      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Dynasty
-      </li>
-      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Fall of El Mayo
-      </li>
-      <li style="padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600;">
-        Hannibal
-      </li>
-    </ul>
+  <section id="watchlist" aria-labelledby="currently-watching-title" style="max-width: 900px; margin: 30px auto; padding: 28px; border-radius: 18px; background: linear-gradient(135deg, #171b3d, #343a70); box-shadow: 0 10px 28px rgba(20, 24, 60, 0.22); color: #fff;">
+    <div class="watchlist-header">
+      <div>
+        <h2 id="currently-watching-title" style="margin: 0 0 8px; color: #fff; font-size: 28px;">Currently Watching</h2>
+        <p style="margin: 0; color: #d9defd;">My current TV lineup</p>
+      </div>
+      <button id="watchlist-edit-toggle" class="watchlist-edit-toggle" type="button" aria-label="Edit currently watching list" title="Edit list">
+        <svg class="watchlist-edit-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+        </svg>
+        <svg class="watchlist-save-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>
+        </svg>
+      </button>
+    </div>
+    <div class="watchlist-group">
+      <h3>Watch Soon</h3>
+      <ul id="watchlist-priority" class="watchlist-items"></ul>
+      <div class="watchlist-add-row" data-priority="1" hidden>
+        <input class="watchlist-add-input" type="text" maxlength="100" aria-label="New watch soon item" placeholder="Add a show or movie to watch soon"/>
+        <button class="watchlist-control watchlist-add" type="button">Add</button>
+      </div>
+    </div>
+    <div class="watchlist-group">
+      <h3>Other Shows &amp; Movies</h3>
+      <ul id="watchlist-regular" class="watchlist-items"></ul>
+      <div class="watchlist-add-row" data-priority="0" hidden>
+        <input class="watchlist-add-input" type="text" maxlength="100" aria-label="New currently watching item" placeholder="Add a show or movie"/>
+        <button class="watchlist-control watchlist-add" type="button">Add</button>
+      </div>
+    </div>
+    <p id="watchlist-status" class="watchlist-status" role="status"><?= htmlspecialchars($watchlistStatus, ENT_QUOTES, 'UTF-8') ?></p>
+    <script id="watchlist-data" type="application/json"><?= json_encode($watchlistRows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
   </section>
 
 
@@ -1050,6 +1177,173 @@ try {
     });
 
   });
+</script>
+<script>
+  (function () {
+    const dataElement = document.getElementById('watchlist-data');
+    const toggle = document.getElementById('watchlist-edit-toggle');
+    const editIcon = toggle.querySelector('.watchlist-edit-icon');
+    const saveIcon = toggle.querySelector('.watchlist-save-icon');
+    const status = document.getElementById('watchlist-status');
+    const groups = [
+      { priority: 1, list: document.getElementById('watchlist-priority') },
+      { priority: 0, list: document.getElementById('watchlist-regular') }
+    ];
+    let items = JSON.parse(dataElement.textContent).map(function (row) {
+      return { id: Number(row.id), item: String(row.item), priority: Number(row.priority) === 1 ? 1 : 0 };
+    });
+    let editing = false;
+    let saving = false;
+
+    function collectEditorItems() {
+      const currentItems = [];
+      groups.forEach(function (group) {
+        group.list.querySelectorAll('.watchlist-edit-item').forEach(function (element) {
+          const input = element.querySelector('.watchlist-input');
+          const rawId = input.dataset.id;
+          currentItems.push({
+            id: rawId === '' ? null : Number(rawId),
+            item: input.value.trim(),
+            priority: group.priority
+          });
+        });
+      });
+      return currentItems;
+    }
+
+    function render() {
+      editIcon.hidden = editing;
+      saveIcon.hidden = !editing;
+      toggle.setAttribute('aria-label', editing ? 'Save currently watching list' : 'Edit currently watching list');
+      toggle.title = editing ? 'Save changes' : 'Edit list';
+      groups.forEach(function (group) {
+        const groupItems = items.filter(function (row) { return row.priority === group.priority; });
+        group.list.textContent = '';
+        group.list.closest('.watchlist-group').querySelector('.watchlist-add-row').hidden = !editing;
+
+        if (!editing && groupItems.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'watchlist-chip';
+          empty.textContent = 'Nothing queued yet';
+          group.list.appendChild(empty);
+          return;
+        }
+
+        groupItems.forEach(function (row) {
+          const element = document.createElement('li');
+          if (!editing) {
+            element.className = 'watchlist-chip';
+            element.textContent = row.item;
+          } else {
+            element.className = 'watchlist-edit-item';
+            const input = document.createElement('input');
+            input.className = 'watchlist-input';
+            input.type = 'text';
+            input.maxLength = 100;
+            input.value = row.item;
+            input.dataset.id = row.id === null ? '' : String(row.id);
+            input.setAttribute('aria-label', 'Edit ' + row.item);
+
+            const remove = document.createElement('button');
+            remove.className = 'watchlist-control';
+            remove.type = 'button';
+            remove.textContent = 'Delete';
+            remove.setAttribute('aria-label', 'Delete ' + row.item);
+            remove.addEventListener('click', function () {
+              element.remove();
+            });
+
+            element.appendChild(input);
+            element.appendChild(remove);
+          }
+          group.list.appendChild(element);
+        });
+      });
+    }
+
+    function addItem(row, input) {
+      const text = input.value.trim();
+      if (!text) {
+        input.focus();
+        return;
+      }
+      items = collectEditorItems();
+      items.push({ id: null, item: text, priority: Number(row.dataset.priority) });
+      input.value = '';
+      status.textContent = '';
+      render();
+      input.focus();
+    }
+
+    
+    async function save() {
+      const submittedItems = collectEditorItems();
+      if (submittedItems.some(function (row) {
+        return !row.item || Array.from(row.item).length > 100;
+      })) {
+        status.textContent = 'Each item must contain 1 to 100 characters.';
+        return;
+      }
+
+      saving = true;
+      toggle.disabled = true;
+      document.querySelectorAll('.watchlist-add, .watchlist-control, .watchlist-input, .watchlist-add-input').forEach(function (control) {
+        control.disabled = true;
+      });
+      status.textContent = 'Saving…';
+      try {
+        const response = await fetch('index.php?watchlist=save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          body: JSON.stringify({ items: submittedItems })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || 'Could not save the watchlist.');
+        }
+        items = result.items.map(function (row) {
+          return { id: Number(row.id), item: String(row.item), priority: Number(row.priority) === 1 ? 1 : 0 };
+        });
+        editing = false;
+        status.textContent = '';
+        render();
+      } catch (error) {
+        status.textContent = error.message || 'Could not save the watchlist.';
+      } finally {
+        saving = false;
+        toggle.disabled = false;
+        document.querySelectorAll('.watchlist-add, .watchlist-control, .watchlist-input, .watchlist-add-input').forEach(function (control) {
+          control.disabled = false;
+        });
+      }
+    }
+
+    toggle.addEventListener('click', function () {
+      if (saving) return;
+      if (editing) {
+        save();
+      } else {
+        editing = true;
+        status.textContent = '';
+        render();
+      }
+    });
+
+    document.querySelectorAll('.watchlist-add-row').forEach(function (row) {
+      const input = row.querySelector('.watchlist-add-input');
+      row.querySelector('.watchlist-add').addEventListener('click', function () {
+        addItem(row, input);
+      });
+      input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          addItem(row, input);
+        }
+      });
+    });
+
+    render();
+  }());
 </script>
 </body>
 </html>
