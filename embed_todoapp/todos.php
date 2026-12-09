@@ -16,7 +16,7 @@ $todos_when_options = [
     'Today', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
     'Next Monday', 'Next Tuesday', 'Next Wednesday', 'Next Thursday',
     'Next Friday', 'Next Saturday', 'Next Sunday',
-    'Next Weekend', 'Next Month', 'Sold House'
+    'Next Weekend', 'Next Month', 'Sold House', 'New PC'
 ];
 // type value => section heading
 $todos_types = [
@@ -270,7 +270,8 @@ $todos_types = [
     'Next Weekend':   14,
     'Next Month':     15,
     'Sold House':     16,
-    '— No day —':     17,
+    'New PC':         17,
+    '— No day —':     18,
   };
   var NO_DAY_RANK = 99;   // items with no "when" sort last
 

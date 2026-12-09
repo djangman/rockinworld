@@ -212,7 +212,7 @@ try {
   body { margin: 0; padding: 0; background: #fff; font-family: Montserrat, Trebuchet MS, Tahoma, sans-serif; }
 
   /* ── Layout wrapper ── */
-  .email-wrap { max-width: 600px; margin: 0 auto; background: #fff; }
+  .gen_section { max-width: 1200px; margin: 0 auto; background: #fff; }
   .watchlist-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
   .watchlist-edit-toggle {
     display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
@@ -543,7 +543,7 @@ try {
 
 </head>
 <body>
-<div class="email-wrap">
+<div class="gen_section">
 
   <!-- ── BASICS SECTION ───────────────────────────────── -->
   <div class="basics-section">
@@ -749,74 +749,11 @@ try {
   <div class="separator"><img src="images/separator1.png" alt=""/></div>
 
   
+  
   <!-- ── links page ──────────────────────────────── -->
   <div id="links-section">
     <?php require('links.php'); ?>
   </div>
-  <script>
-    (function () {
-      const plainTextMarker = '__rockinworld_plain_text__:';
-
-      function addPlainTextCheckboxes() {
-        document.querySelectorAll('.link-input-row').forEach(row => {
-          if (row.querySelector('.link-plain-text-toggle')) return;
-
-          const addButton = Array.from(row.querySelectorAll('button, input[type="submit"], input[type="button"]'))
-            .find(button => (button.textContent || button.value || '').trim().toLowerCase().startsWith('add'));
-          if (!addButton) return;
-
-          const label = document.createElement('label');
-          label.className = 'link-plain-text-toggle';
-          label.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin-left:8px;white-space:nowrap;';
-          const checkbox = document.createElement('input');
-          checkbox.type = 'checkbox';
-          checkbox.className = 'link-plain-text-checkbox';
-          label.append(checkbox, document.createTextNode('Plain text'));
-          addButton.insertAdjacentElement('afterend', label);
-        });
-      }
-
-      function renderPlainTextItems(root) {
-        (root || document).querySelectorAll('a[href]').forEach(anchor => {
-          const href = anchor.getAttribute('href') || '';
-          const visibleText = anchor.textContent || '';
-          if (href.startsWith(plainTextMarker)) {
-            anchor.replaceWith(document.createTextNode(href.slice(plainTextMarker.length)));
-          } else if (visibleText.startsWith(plainTextMarker)) {
-            anchor.replaceWith(document.createTextNode(visibleText.slice(plainTextMarker.length)));
-          }
-        });
-      }
-
-      // Tag the submitted value before existing Add handlers run; the stored marker
-      // lets the renderer distinguish plain text from normal URLs on reload.
-      document.addEventListener('click', event => {
-        const addButton = event.target.closest('.link-input-row button, .link-input-row input[type="submit"], .link-input-row input[type="button"]');
-        if (!addButton || !(addButton.textContent || addButton.value || '').trim().toLowerCase().startsWith('add')) return;
-
-        const row = addButton.closest('.link-input-row');
-        const checkbox = row && row.querySelector('.link-plain-text-checkbox');
-        if (!checkbox || !checkbox.checked) return;
-
-        const input = row.querySelector('input[type="text"], input:not([type]), textarea');
-        if (!input || input.value.startsWith(plainTextMarker)) return;
-        const originalValue = input.value;
-        input.value = plainTextMarker + originalValue;
-        window.setTimeout(() => {
-          if (input.value.startsWith(plainTextMarker)) input.value = originalValue;
-          checkbox.checked = false;
-        }, 0);
-      }, true);
-
-      addPlainTextCheckboxes();
-      renderPlainTextItems();
-      new MutationObserver(() => {
-        addPlainTextCheckboxes();
-        renderPlainTextItems();
-      }).observe(document.body, { childList: true, subtree: true });
-    }());
-  </script>
-
   <!-- ── BOUGHT WITH CASH ──────────────────────────────── -->
   <div class="two-col">
     <div class="col" style="text-align:center;">
@@ -930,7 +867,7 @@ try {
     </div>
   </div>
 
-</div><!-- /.email-wrap -->
+</div><!-- /.gen_section -->
 
 <!-- ═══════════════════════════════════════════════════════
      SHARED EDITABLE LIST UTILITY

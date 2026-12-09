@@ -21,6 +21,8 @@ $sectionKeys = [
 ];
 
 
+
+
 $linkSections = [
     'shopping_splurge' => [
         'title' => 'The Super Fun Lifestyle I love to live.',
@@ -110,6 +112,62 @@ function normalizeLinkValue($value) {
     return $clean;
 }
 
+function encodeSavedLinkEntry($type, $value, $label = '') {
+    $entry = json_encode([
+        'type' => $type,
+        'value' => (string) $value,
+        'label' => (string) $label,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    return '__rockinworld_entry_v1__:' . base64_encode($entry);
+}
+
+function decodeSavedLinkEntry($entry) {
+    $prefix = '__rockinworld_entry_v1__:';
+    if (strpos($entry, $prefix) === 0) {
+        $json = base64_decode(substr($entry, strlen($prefix)), true);
+        $decoded = $json === false ? null : json_decode($json, true);
+        if (
+            is_array($decoded)
+            && isset($decoded['type'], $decoded['value'])
+            && in_array($decoded['type'], ['url', 'text'], true)
+        ) {
+            return [
+                'type' => $decoded['type'],
+                'value' => (string) $decoded['value'],
+                'label' => (string) ($decoded['label'] ?? ''),
+                'hasLabel' => array_key_exists('label', $decoded),
+            ];
+        }
+    }
+
+    $plainTextMarker = '__rockinworld_plain_text__:';
+    $legacyPlainTextUrlMarker = 'https://' . $plainTextMarker;
+    if (strpos($entry, $legacyPlainTextUrlMarker) === 0) {
+        return [
+            'type' => 'text',
+            'value' => substr($entry, strlen($legacyPlainTextUrlMarker)),
+            'label' => '',
+            'hasLabel' => false,
+        ];
+    }
+    if (strpos($entry, $plainTextMarker) === 0) {
+        return [
+            'type' => 'text',
+            'value' => substr($entry, strlen($plainTextMarker)),
+            'label' => '',
+            'hasLabel' => false,
+        ];
+    }
+
+    return [
+        'type' => 'url',
+        'value' => $entry,
+        'label' => '',
+        'hasLabel' => false,
+    ];
+}
+
 function persistLinkSection(PDO $pdo, $sectionKey, $value) {
     $stmt = $pdo->prepare('INSERT INTO rockinworld_link_sections (section_key, links_text) VALUES (:section_key, :links_text)
         ON DUPLICATE KEY UPDATE links_text = VALUES(links_text)');
@@ -124,13 +182,23 @@ function renderSavedLinkList($rawText, $sectionKey) {
     $items = [];
 
     foreach ($lines as $line) {
-        $href = normalizeLinkValue($line);
-        $display = preg_replace('#^https?://#i', '', $href);
-        $display = preg_replace('#^www\.#i', '', $display);
+        $entry = decodeSavedLinkEntry($line);
+        $escapedValue = htmlspecialchars($entry['value'], ENT_QUOTES, 'UTF-8');
+        if ($entry['type'] === 'text') {
+            $content = $escapedValue;
+        } else {
+            $href = normalizeLinkValue($entry['value']);
+            $display = $entry['label'];
+            if (!$entry['hasLabel']) {
+                $display = preg_replace('#^https?://#i', '', $href);
+                $display = preg_replace('#^www\.#i', '', $display);
+            }
+            $content = '<a href="' . htmlspecialchars($href, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer">' . htmlspecialchars($display, ENT_QUOTES, 'UTF-8') . '</a>';
+        }
 
         $items[] = '<li>
             <div class="card__saved-row">
-                <a href="' . htmlspecialchars($href, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer">' . htmlspecialchars($display, ENT_QUOTES, 'UTF-8') . '</a>
+                ' . $content . '
                 <button type="submit" name="remove_link[' . htmlspecialchars($sectionKey, ENT_QUOTES, 'UTF-8') . '][]" value="' . htmlspecialchars($line, ENT_QUOTES, 'UTF-8') . '" class="card__remove-button">Remove</button>
             </div>
         </li>';
@@ -169,7 +237,15 @@ if (
 
         $addValue = trim((string) ($_POST['add_link'][$key] ?? ''));
         if ($addValue !== '') {
-            $candidate = normalizeLinkValue($addValue);
+            if (isset($_POST['add_link_is_url'][$key])) {
+                $candidate = encodeSavedLinkEntry(
+                    'url',
+                    normalizeLinkValue($addValue),
+                    trim((string) ($_POST['add_link_inner_html'][$key] ?? ''))
+                );
+            } else {
+                $candidate = encodeSavedLinkEntry('text', $addValue);
+            }
             if (!in_array($candidate, $entries, true)) {
                 $entries[] = $candidate;
             }
@@ -225,20 +301,12 @@ if (
     margin: 0 auto;
   }
 
-  .grid {
+  #links-section .grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(320px, 1fr));
+    grid-template-columns: 1fr;
     gap: 16px;
     max-width: 1200px;
     margin: 0 auto;
-  }
-
-  @media (max-width: 1024px) {
-    .grid { grid-template-columns: 1fr; }
-  }
-
-  @media (max-width: 600px) {
-    .grid { grid-template-columns: 1fr; }
   }
 
   .card {
@@ -406,6 +474,31 @@ if (
     font: inherit;
   }
 
+  .link-input-row--url .link-url-input {
+    flex: 0.6 1 0;
+  }
+
+  .link-input-row--url .link-inner-html-input {
+    flex: 1 1 0;
+  }
+
+  .link-input-row input[hidden] {
+    display: none;
+  }
+
+  .link-input-row input[type="checkbox"] {
+    flex: 0 0 auto;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .link-input-row__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
   .link-input-row button {
     border: none;
     background: var(--accent);
@@ -442,8 +535,10 @@ if (
           </div>
 
           <div class="link-input-row">
-            <input type="text" name="add_link[<?php echo htmlspecialchars($sectionKey, ENT_QUOTES, 'UTF-8'); ?>]" placeholder="Add a link...">
+            <input class="link-url-input" type="text" name="add_link[<?php echo htmlspecialchars($sectionKey, ENT_QUOTES, 'UTF-8'); ?>]" placeholder="Add a link...">
+            <input class="link-inner-html-input" type="text" name="add_link_inner_html[<?php echo htmlspecialchars($sectionKey, ENT_QUOTES, 'UTF-8'); ?>]" placeholder="Link text..." aria-label="Link text" hidden>
             <button type="submit" name="add_button[<?php echo htmlspecialchars($sectionKey, ENT_QUOTES, 'UTF-8'); ?>]" value="1">Add</button>
+            <label class="link-input-row__toggle"><input class="link-is-url-checkbox" type="checkbox" name="add_link_is_url[<?php echo htmlspecialchars($sectionKey, ENT_QUOTES, 'UTF-8'); ?>]" value="1">Link</label>
           </div>
 
           <div class="card__saved">
@@ -476,6 +571,9 @@ if (
 
       const status = card.querySelector('.link-save-status');
       const savedContent = card.querySelector('.card__saved-content');
+      const linkInput = card.querySelector('.link-url-input');
+      const innerHtmlInput = card.querySelector('.link-inner-html-input');
+      const linkCheckbox = card.querySelector('.link-is-url-checkbox');
       const buttons = form.querySelectorAll('button[type="submit"]');
       const formData = new FormData(form);
       formData.append(submitter.name, submitter.value);
@@ -497,9 +595,11 @@ if (
         }
 
         savedContent.innerHTML = result.sections[card.dataset.sectionKey];
-        const addInput = card.querySelector('.link-input-row input');
-        if (submitter.name.indexOf('add_button[') === 0 && addInput) {
-          addInput.value = '';
+        if (submitter.name.indexOf('add_button[') === 0 && linkInput) {
+          linkInput.value = '';
+          innerHtmlInput.value = '';
+          linkCheckbox.checked = false;
+          linkCheckbox.dispatchEvent(new Event('change'));
         }
         status.textContent = 'Saved.';
       } catch (error) {
@@ -509,6 +609,15 @@ if (
           button.disabled = false;
         });
       }
+    });
+
+    form.querySelectorAll('.link-is-url-checkbox').forEach((checkbox) => {
+      checkbox.addEventListener('change', () => {
+        const row = checkbox.closest('.link-input-row');
+        const innerHtmlInput = row.querySelector('.link-inner-html-input');
+        row.classList.toggle('link-input-row--url', checkbox.checked);
+        innerHtmlInput.hidden = !checkbox.checked;
+      });
     });
   })();
 </script>

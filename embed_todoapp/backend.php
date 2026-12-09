@@ -40,7 +40,7 @@ const WHEN_OPTIONS = [
     'Today', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
     'Next Monday', 'Next Tuesday', 'Next Wednesday', 'Next Thursday',
     'Next Friday', 'Next Saturday', 'Next Sunday',
-    'Next Weekend', 'Next Month', 'Sold House', '— No day —'
+    'Next Weekend', 'Next Month', 'Sold House', 'New PC', '— No day —'
 ];
 
 const TYPE_OPTIONS = ['normal', 'errand', 'repeating', 'traderdev', 'feature', 'future', 'triage'];
