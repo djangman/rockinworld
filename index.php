@@ -284,6 +284,19 @@ try {
     display: inline-block;
     transition: color .2s, background .2s;
   }
+  .pri-sentence-text-blue {
+    border: 6px green solid;
+    font-size: 22px;
+    font-weight: 600;
+    color: yellow;
+    background: blue;
+    line-height: 1.55;
+    cursor: pointer;
+    border-radius: 10px;
+    padding: 6px 10px;
+    display: inline-block;
+    transition: color .2s, background .2s;
+  }
   .sentence-text:hover { color: #1a3a5c; background: rgba(44,95,138,.07); }
   .sentence-edit-row {
     display: none;
@@ -977,6 +990,7 @@ try {
       const span = document.createElement('span');
       // if type begins with "aaa" then use priTextClass, else use textClass
       span.className = text.startsWith('Focus:') ? cfg.priTextClass : cfg.textClass;
+      span.className = text.startsWith('Thank you') ? cfg.blueTextClass : cfg.textClass;
       span.textContent = text;
       if (cfg.multiline) span.style.whiteSpace = 'pre-line';
       span.title = 'Double-click to edit';
@@ -1078,6 +1092,7 @@ try {
       itemClass   : 'sentence-item',
       textClass   : 'sentence-text',
       priTextClass   : 'pri-sentence-text',
+      blueTextClass   : 'pri-sentence-text-blue',
       editClass   : 'sentence-edit-row',
       inputClass  : 'sentence-input',
       btnClass    : 'save-btn',
