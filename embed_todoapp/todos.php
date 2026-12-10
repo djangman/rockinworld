@@ -94,6 +94,10 @@ $todos_types = [
 #td-app .td-exp-btn svg { width:18px; height:18px; transition:transform .18s ease; }
 #td-app .td-exp-btn[aria-expanded=true] { color:var(--td-accent); }
 #td-app .td-exp-btn[aria-expanded=true] svg { transform:rotate(90deg); }
+#td-app .td-url-btn { background:transparent; color:var(--td-muted); padding:.3rem .45rem; border-radius:8px; display:inline-flex; align-items:center; vertical-align:middle; }
+#td-app .td-url-btn:hover { background:#eef1f7; color:var(--td-accent); }
+#td-app .td-url-btn:focus-visible { outline:3px solid #c9d6fb; }
+#td-app .td-url-btn svg { width:18px; height:18px; }
 
 /* subtask panel */
 #td-app tr.td-sub > td { padding:0; background:#fafbfd; }
@@ -282,6 +286,18 @@ $todos_types = [
   // by "when", then by id (creation order) so ties stay stable
   function sortTodos() {
     todos.sort(function (a, b) { return (whenRank(a.todo_when) - whenRank(b.todo_when)) || (a.id - b.id); });
+  }
+
+  function findUrl(value) {
+    var match = String(value || '').match(/https?:\/\/[^\s<>"']+/i);
+    if (!match) { return ''; }
+    var candidate = match[0].replace(/[.,!?;:]+$/g, '');
+    try {
+      var parsed = new URL(candidate);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '';
+    } catch (e) {
+      return '';
+    }
   }
 
   /* ---------- ajax helper (no page loads, ever) ---------- */
@@ -627,7 +643,7 @@ $todos_types = [
       var v = ni.value.trim();
       if (!v) { setName(t.todo_name); return; }
       api('update', { id: t.id, todo_name: v }).then(function () {
-        t.todo_name = v; setName(v); clearErrors();
+        t.todo_name = v; setName(v); setUrlButton(findUrl(v)); clearErrors();
       }).catch(function (e) { setName(t.todo_name); showError(e); });
     });
     n.appendChild(ni);
@@ -667,6 +683,18 @@ $todos_types = [
     var badge = mk('span', 'td-sub-count', badgeText(t));
     badge.title = 'Subtasks done / total';
     if (!badgeText(t)) { badge.classList.add('td-hide'); }
+    var ub = document.createElement('button'); ub.type = 'button'; ub.className = 'td-url-btn';
+    ub.title = 'Open URL in a new tab'; ub.setAttribute('aria-label', 'Open URL in a new tab');
+    ub.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l3-3a3 3 0 0 0-4.2-4.2l-1.7 1.7"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-3 3a3 3 0 0 0 4.2 4.2l1.7-1.7"/></svg>';
+    ub.addEventListener('click', function () {
+      var url = ub.getAttribute('data-url');
+      if (url) { window.open(url, '_blank', 'noopener,noreferrer'); }
+    });
+    function setUrlButton(url) {
+      ub.hidden = !url;
+      if (url) { ub.setAttribute('data-url', url); } else { ub.removeAttribute('data-url'); }
+    }
+    setUrlButton(findUrl(t.todo_name));
     var eb = document.createElement('button'); eb.type = 'button'; eb.className = 'td-exp-btn';
     eb.title = 'Subtasks'; eb.setAttribute('aria-label', 'Show subtasks');
     eb.setAttribute('aria-expanded', expanded[t.id] ? 'true' : 'false');
@@ -686,13 +714,14 @@ $todos_types = [
       }
       eb.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
-    d.appendChild(badge); d.appendChild(eb);
+    d.appendChild(badge); d.appendChild(ub); d.appendChild(eb);
 
     tr.appendChild(c); tr.appendChild(n); tr.appendChild(ty); tr.appendChild(w); tr.appendChild(d);
 
     return tr;
   }
 
+  
   function refreshSections() {
     TYPES.forEach(function (type) {
       var sec = secs[type];

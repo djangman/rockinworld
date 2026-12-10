@@ -987,10 +987,14 @@ try {
       const wrap = document.createElement(cfg.itemTag);
       wrap.className = cfg.itemClass;
 
+      
       const span = document.createElement('span');
       // if type begins with "aaa" then use priTextClass, else use textClass
-      span.className = text.startsWith('Focus:') ? cfg.priTextClass : cfg.textClass;
-      span.className = text.startsWith('Thank you') ? cfg.blueTextClass : cfg.textClass;
+      span.className = text.startsWith('Thank you')
+        ? cfg.blueTextClass
+        : text.startsWith('Focus:')
+          ? cfg.priTextClass
+          : cfg.textClass;
       span.textContent = text;
       if (cfg.multiline) span.style.whiteSpace = 'pre-line';
       span.title = 'Double-click to edit';
