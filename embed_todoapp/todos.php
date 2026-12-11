@@ -98,6 +98,11 @@ $todos_types = [
 #td-app .td-url-btn:hover { background:#eef1f7; color:var(--td-accent); }
 #td-app .td-url-btn:focus-visible { outline:3px solid #c9d6fb; }
 #td-app .td-url-btn svg { width:18px; height:18px; }
+#td-app .td-youtube-popup { position:fixed; z-index:100000; width:280px; overflow:hidden; border:1px solid var(--td-border);
+  border-radius:10px; background:#fff; box-shadow:0 12px 30px rgba(20,26,40,.24); pointer-events:auto; }
+#td-app .td-youtube-popup img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:#e9edf5; }
+#td-app .td-youtube-popup-title { padding:.65rem .75rem; font-size:.88rem; font-weight:600; line-height:1.35;
+  overflow-wrap:anywhere; }
 
 /* subtask panel */
 #td-app tr.td-sub > td { padding:0; background:#fafbfd; }
@@ -300,6 +305,127 @@ $todos_types = [
     }
   }
 
+  function findYouTubeVideo(value) {
+    var url = findUrl(value);
+    if (!url) { return null; }
+    try {
+      var parsed = new URL(url);
+      var host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      var id = '';
+      if (host === 'youtu.be') {
+        id = parsed.pathname.split('/')[1] || '';
+      } else if (host === 'youtube.com' || host === 'm.youtube.com' ||
+        host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+        if (parsed.pathname === '/watch') {
+          id = parsed.searchParams.get('v') || '';
+        } else {
+          var pathMatch = parsed.pathname.match(/^\/(?:shorts|embed|live)\/([^/?#]+)/);
+          if (pathMatch) { id = pathMatch[1]; }
+        }
+      }
+      if (!/^[A-Za-z0-9_-]{11}$/.test(id)) { return null; }
+      return { id: id, url: parsed.href };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  
+  var youtubeMetadataCache = {};
+  var youtubePopup = mk('div', 'td-youtube-popup');
+  youtubePopup.hidden = true;
+  youtubePopup.setAttribute('role', 'tooltip');
+  var youtubePopupImage = document.createElement('img');
+  var youtubePopupTitle = mk('div', 'td-youtube-popup-title');
+  youtubePopup.appendChild(youtubePopupImage);
+  youtubePopup.appendChild(youtubePopupTitle);
+  root.appendChild(youtubePopup);
+  var youtubeHideTimer = 0;
+  var youtubeRequest = 0;
+
+  function youtubeMetadata(video) {
+    if (youtubeMetadataCache[video.id]) { return youtubeMetadataCache[video.id]; }
+    var endpoint = 'https://www.youtube.com/oembed?url=' +
+      encodeURIComponent(video.url) + '&format=json';
+    youtubeMetadataCache[video.id] = fetch(endpoint, { headers: { 'Accept': 'application/json' } })
+      .then(function (res) {
+        if (!res.ok) { throw new Error('YouTube metadata request failed'); }
+        return res.json();
+      })
+      .then(function (data) {
+        return {
+          title: data.title || 'YouTube video',
+          thumbnail: data.thumbnail_url ||
+            'https://i.ytimg.com/vi/' + video.id + '/hqdefault.jpg'
+        };
+      })
+      .catch(function () {
+        return {
+          title: 'YouTube video',
+          thumbnail: 'https://i.ytimg.com/vi/' + video.id + '/hqdefault.jpg'
+        };
+      });
+    return youtubeMetadataCache[video.id];
+  }
+
+  function positionYouTubePopup(input) {
+    var rect = input.getBoundingClientRect();
+    var popupRect = youtubePopup.getBoundingClientRect();
+    var margin = 8;
+    var left = Math.min(
+      Math.max(margin, rect.left),
+      window.innerWidth - popupRect.width - margin
+    );
+    var top = rect.bottom + margin;
+    if (top + popupRect.height > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - popupRect.height - margin);
+    }
+    youtubePopup.style.left = left + 'px';
+    youtubePopup.style.top = top + 'px';
+  }
+
+  function showYouTubePopup(input) {
+    var video = findYouTubeVideo(input.value);
+    if (!video) { hideYouTubePopup(); return; }
+    clearTimeout(youtubeHideTimer);
+    var request = ++youtubeRequest;
+    youtubePopup.hidden = false;
+    youtubePopupImage.src = 'https://i.ytimg.com/vi/' + video.id + '/hqdefault.jpg';
+    youtubePopupImage.alt = 'YouTube video thumbnail';
+    youtubePopupTitle.textContent = 'Loading video details…';
+    positionYouTubePopup(input);
+    youtubeMetadata(video).then(function (metadata) {
+      if (request !== youtubeRequest || youtubePopup.hidden) { return; }
+      youtubePopupImage.src = metadata.thumbnail;
+      youtubePopupImage.alt = metadata.title;
+      youtubePopupTitle.textContent = metadata.title;
+      positionYouTubePopup(input);
+    });
+  }
+
+  function hideYouTubePopup() {
+    youtubeRequest++;
+    youtubePopup.hidden = true;
+  }
+
+  function scheduleYouTubePopupHide() {
+    clearTimeout(youtubeHideTimer);
+    youtubeHideTimer = setTimeout(hideYouTubePopup, 160);
+  }
+
+  function bindYouTubePreview(input) {
+    input.addEventListener('mouseenter', function () { showYouTubePopup(input); });
+    input.addEventListener('mouseleave', scheduleYouTubePopupHide);
+    input.addEventListener('input', function () {
+      if (input.matches(':hover')) { showYouTubePopup(input); }
+    });
+  }
+
+  youtubePopup.addEventListener('mouseenter', function () {
+    clearTimeout(youtubeHideTimer);
+  });
+  youtubePopup.addEventListener('mouseleave', scheduleYouTubePopupHide);
+
   /* ---------- ajax helper (no page loads, ever) ---------- */
   function api(action, data) {
     var opts, url = BACKEND;
@@ -489,6 +615,7 @@ $todos_types = [
     });
 
     var ni = document.createElement('input'); ni.type = 'text'; ni.value = s.subtask_name; ni.maxLength = 255;
+    bindYouTubePreview(ni);
     ni.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { ni.blur(); }
       if (e.key === 'Escape') { ni.value = s.subtask_name; ni.blur(); }
@@ -560,6 +687,7 @@ $todos_types = [
     el.appendChild(mk('span', 'td-sub-bullet', '•'));
     var input = document.createElement('input'); input.type = 'text'; input.maxLength = 255;
     input.placeholder = 'New subtask…'; input.autocomplete = 'off';
+    bindYouTubePreview(input);
     var save = mk('button', 'td-sub-save', 'Save'); save.type = 'button';
 
     function commit() {
@@ -633,6 +761,7 @@ $todos_types = [
 
     var n = document.createElement('td'); n.className = 'td-name';
     var ni = document.createElement('input'); ni.type = 'text'; ni.value = t.todo_name; ni.title = t.todo_name; ni.maxLength = 255;
+    bindYouTubePreview(ni);
     function setName(value) { ni.value = value; ni.title = value; }
     ni.addEventListener('input', function () { ni.title = ni.value; });
     ni.addEventListener('keydown', function (e) {
@@ -760,6 +889,7 @@ $todos_types = [
   addBtn.addEventListener('click', function () { addTodo(newName, newType, newWhen, addBtn); });
   bottomAddBtn.addEventListener('click', function () { addTodo(bottomNewName, bottomNewType, bottomNewWhen, bottomAddBtn); });
   [newName, bottomNewName].forEach(function (input) {
+    bindYouTubePreview(input);
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
