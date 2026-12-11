@@ -342,6 +342,8 @@ $todos_types = [
   root.appendChild(youtubePopup);
   var youtubeHideTimer = 0;
   var youtubeRequest = 0;
+  var youtubeMouseX = 0;
+  var youtubeMouseY = 0;
 
   function youtubeMetadata(video) {
     if (youtubeMetadataCache[video.id]) { return youtubeMetadataCache[video.id]; }
@@ -368,40 +370,43 @@ $todos_types = [
     return youtubeMetadataCache[video.id];
   }
 
-  function positionYouTubePopup(input) {
-    var rect = input.getBoundingClientRect();
+  function positionYouTubePopup(mouseX, mouseY) {
+    var appRect = root.getBoundingClientRect();
     var popupRect = youtubePopup.getBoundingClientRect();
     var margin = 8;
-    var left = Math.min(
-      Math.max(margin, rect.left),
-      window.innerWidth - popupRect.width - margin
+    var preferredLeft = Math.max(appRect.right + margin, mouseX + margin);
+    var maxLeft = Math.max(margin, window.innerWidth - popupRect.width - margin);
+    var left = Math.min(Math.max(margin, preferredLeft), maxLeft);
+    var maxTop = Math.max(margin, window.innerHeight - popupRect.height - margin);
+    var top = Math.min(
+      Math.max(margin, mouseY - (popupRect.height / 2)),
+      maxTop
     );
-    var top = rect.bottom + margin;
-    if (top + popupRect.height > window.innerHeight - margin) {
-      top = Math.max(margin, rect.top - popupRect.height - margin);
-    }
     youtubePopup.style.left = left + 'px';
     youtubePopup.style.top = top + 'px';
   }
 
-  function showYouTubePopup(input) {
+  function showYouTubePopup(input, mouseX, mouseY) {
     var video = findYouTubeVideo(input.value);
     if (!video) { hideYouTubePopup(); return; }
     clearTimeout(youtubeHideTimer);
     var request = ++youtubeRequest;
+    youtubeMouseX = mouseX;
+    youtubeMouseY = mouseY;
     youtubePopup.hidden = false;
     youtubePopupImage.src = 'https://i.ytimg.com/vi/' + video.id + '/hqdefault.jpg';
     youtubePopupImage.alt = 'YouTube video thumbnail';
     youtubePopupTitle.textContent = 'Loading video details…';
-    positionYouTubePopup(input);
+    positionYouTubePopup(youtubeMouseX, youtubeMouseY);
     youtubeMetadata(video).then(function (metadata) {
       if (request !== youtubeRequest || youtubePopup.hidden) { return; }
       youtubePopupImage.src = metadata.thumbnail;
       youtubePopupImage.alt = metadata.title;
       youtubePopupTitle.textContent = metadata.title;
-      positionYouTubePopup(input);
+      positionYouTubePopup(youtubeMouseX, youtubeMouseY);
     });
   }
+  
 
   function hideYouTubePopup() {
     youtubeRequest++;
@@ -414,10 +419,22 @@ $todos_types = [
   }
 
   function bindYouTubePreview(input) {
-    input.addEventListener('mouseenter', function () { showYouTubePopup(input); });
+    input.addEventListener('mouseenter', function (e) {
+      showYouTubePopup(input, e.clientX, e.clientY);
+    });
+    input.addEventListener('mousemove', function (e) {
+      if (!youtubePopup.hidden) {
+        youtubeMouseX = e.clientX;
+        youtubeMouseY = e.clientY;
+        positionYouTubePopup(e.clientX, e.clientY);
+      }
+    });
     input.addEventListener('mouseleave', scheduleYouTubePopupHide);
     input.addEventListener('input', function () {
-      if (input.matches(':hover')) { showYouTubePopup(input); }
+      if (input.matches(':hover')) {
+        var rect = input.getBoundingClientRect();
+        showYouTubePopup(input, rect.right, rect.top + (rect.height / 2));
+      }
     });
   }
 
