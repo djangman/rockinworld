@@ -257,6 +257,25 @@ try {
     margin: 0 0 22px;
     letter-spacing: 0.3px;
   }
+  .archive-mode-toggle {
+    display: block;
+    width: 100%;
+    padding: 5px 12px;
+    margin: 0 0 20px;
+    border: 1px solid #1a3a5c;
+    border-radius: 6px;
+    background: #fff;
+    color: #1a3a5c;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  .archive-mode-toggle[aria-pressed="true"] {
+    background: #1a3a5c;
+    color: #fff;
+  }
+
   
   .sentence-item { margin-bottom: 18px; }
   .sentence-text {
@@ -563,6 +582,7 @@ try {
     <h1 class="basics-heading-top">Your life is a vacation with bits of non-mandatory hobby / self-improvement bouts - and fun ones</h1>
     <h1 class="basics-heading">Beautiful Basics to Deserve Tonight's Bedtime (even if very small quick task)</h1>
     <p class="hint-text">Double-click any sentence to edit it</p>
+    <button id="archive-mode-toggle" class="archive-mode-toggle" type="button" aria-pressed="false">archive mode</button>
     <div id="sentences-container">
       <p style="color:#8aafc7;">Loading…</p>
     </div>
@@ -962,6 +982,7 @@ try {
    // ===================
 
   const API = 'api/sentences.php';
+  window.archiveMode = false;
 
   function EditableList(cfg) {
     const container = document.getElementById(cfg.containerId);
@@ -998,8 +1019,15 @@ try {
       span.textContent = text;
       if (cfg.multiline) span.style.whiteSpace = 'pre-line';
       span.title = 'Double-click to edit';
-      
-      span.addEventListener('dblclick', () => enterEdit(span, editRow, input));
+
+      span.addEventListener('click', () => {
+        if (window.archiveMode && cfg.type === 'sentences') {
+          archiveSentence(span, input);
+        }
+      });
+      span.addEventListener('dblclick', () => {
+        if (!window.archiveMode) enterEdit(span, editRow, input);
+      });
 
       const editRow = document.createElement('div');
       editRow.className    = cfg.editClass;
@@ -1027,6 +1055,31 @@ try {
       wrap.appendChild(span);
       wrap.appendChild(editRow);
       return wrap;
+    }
+
+    async function archiveSentence(span, input) {
+      const text = span.textContent.trim();
+      if (!text || span.dataset.archiving === 'true') return;
+
+      span.dataset.archiving = 'true';
+      try {
+        const res = await fetch(API, {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify({ type: 'sentences', action: 'archived', text })
+        });
+        const data = await res.json();
+        if (data.success) {
+          span.textContent = '';
+          input.value = '';
+        } else {
+          alert('Archive failed: ' + (data.error || 'unknown error'));
+        }
+      } catch (e) {
+        alert('Network error - could not archive.');
+      } finally {
+        delete span.dataset.archiving;
+      }
     }
 
     function enterEdit(span, editRow, input) {
@@ -1074,6 +1127,12 @@ try {
 
   /* ── Init: Basics Sentences ── */
   document.addEventListener('DOMContentLoaded', () => {
+
+    const archiveModeToggle = document.getElementById('archive-mode-toggle');
+    archiveModeToggle.addEventListener('click', () => {
+      window.archiveMode = !window.archiveMode;
+      archiveModeToggle.setAttribute('aria-pressed', String(window.archiveMode));
+    });
 
     const libraryImages = ['images/library1.png', 'images/library2.png', 'images/library3.png', 'images/library4.png', 'images/library5.png'];
     const randomImage   = libraryImages[Math.floor(Math.random() * libraryImages.length)];

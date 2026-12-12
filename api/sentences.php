@@ -32,6 +32,7 @@ if ($type === 'books') {
 }
 
 
+
 /* ── GET: return all rows ordered by sort_order ── */
 if ($method === 'GET') {
     if ( $table === 'book_lines' ) {
@@ -39,17 +40,35 @@ if ($method === 'GET') {
     } else {
       $limit = 10; // No limit for sentences
     }
-    
-    $stmt = $pdo->prepare("SELECT id, text FROM `$table` ORDER BY sort_order LIMIT $limit");
+
+    $where = $table === 'basics_sentences'
+        ? ' WHERE COALESCE(archived, 0) = 0'
+        : '';
+    $stmt = $pdo->prepare("SELECT id, text FROM `$table`$where ORDER BY sort_order LIMIT $limit");
     $stmt->execute();
     echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
     exit;
 }
 
-/* ── POST: update a single row ── */
+/* ── POST: archived or update a single row ── */
 if ($method === 'POST') {
+    $action = $body['action'] ?? 'update';
+    $text   = isset($body['text']) ? trim($body['text']) : '';
+
+    if ($action === 'archived') {
+        if ($type !== 'sentences' || $text === '') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Missing text']);
+            exit;
+        }
+
+        $stmt = $pdo->prepare("INSERT INTO basics_sentences (text, archived) VALUES (?, 1)");
+        $ok   = $stmt->execute([$text]);
+        echo json_encode(['success' => $ok, 'id' => (int)$pdo->lastInsertId()]);
+        exit;
+    }
+
     $id   = isset($body['id'])   ? (int)$body['id']          : 0;
-    $text = isset($body['text']) ? trim($body['text'])        : '';
 
     if (!$id || $text === '') {
         http_response_code(400);
