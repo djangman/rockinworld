@@ -1022,7 +1022,7 @@ try {
 
       span.addEventListener('click', () => {
         if (window.archiveMode && cfg.type === 'sentences') {
-          archiveSentence(span, input);
+          archiveSentence(span);
         }
       });
       span.addEventListener('dblclick', () => {
@@ -1057,7 +1057,8 @@ try {
       return wrap;
     }
 
-    async function archiveSentence(span, input) {
+    
+    async function archiveSentence(span) {
       const text = span.textContent.trim();
       if (!text || span.dataset.archiving === 'true') return;
 
@@ -1069,10 +1070,7 @@ try {
           body:    JSON.stringify({ type: 'sentences', action: 'archived', text })
         });
         const data = await res.json();
-        if (data.success) {
-          span.textContent = '';
-          input.value = '';
-        } else {
+        if (!data.success) {
           alert('Archive failed: ' + (data.error || 'unknown error'));
         }
       } catch (e) {
