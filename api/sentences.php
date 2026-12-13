@@ -18,6 +18,18 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
     $type = $_GET['type'] ?? 'sentences';
+    $action = $_GET['action'] ?? 'list';
+    if ($type === 'sentences' && $action === 'archived') {
+        $stmt = $pdo->prepare(
+            "SELECT id, text FROM basics_sentences
+             WHERE COALESCE(archived, 0) = 1
+             ORDER BY sort_order LIMIT 10"
+        );
+        $stmt->execute();
+        echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
+        exit;
+    }
+
 } else {
     $body = json_decode(file_get_contents('php://input'), true);
     $type = $body['type'] ?? 'sentences';
@@ -30,6 +42,7 @@ if ($type === 'books') {
 } else {
     $table = 'basics_sentences';
 }
+
 
 
 
@@ -65,6 +78,64 @@ if ($method === 'POST') {
         $stmt = $pdo->prepare("INSERT INTO basics_sentences (text, archived) VALUES (?, 1)");
         $ok   = $stmt->execute([$text]);
         echo json_encode(['success' => $ok, 'id' => (int)$pdo->lastInsertId()]);
+        exit;
+    }
+
+    if ($action === 'replace') {
+        $id = isset($body['id']) ? (int)$body['id'] : 0;
+        $archivedId = isset($body['archivedId']) ? (int)$body['archivedId'] : 0;
+
+        if ($type !== 'sentences' || !$id || !$archivedId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Missing sentence ids']);
+            exit;
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $stmt = $pdo->prepare(
+                "SELECT sort_order FROM basics_sentences
+                 WHERE id = ? AND COALESCE(archived, 0) = 0"
+            );
+            $stmt->execute([$id]);
+            $current = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            $stmt = $pdo->prepare(
+                "SELECT text FROM basics_sentences
+                 WHERE id = ? AND COALESCE(archived, 0) = 1"
+            );
+            $stmt->execute([$archivedId]);
+            $archived = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$current || !$archived) {
+                throw new RuntimeException('Sentence not found');
+            }
+
+            $stmt = $pdo->prepare(
+                "INSERT INTO basics_sentences (text, archived, sort_order)
+                 VALUES (?, 0, ?)"
+            );
+            $stmt->execute([$archived['text'], $current['sort_order']]);
+            $newId = (int)$pdo->lastInsertId();
+
+            $stmt = $pdo->prepare("DELETE FROM basics_sentences WHERE id = ?");
+            $stmt->execute([$id]);
+
+            $stmt = $pdo->prepare("DELETE FROM basics_sentences WHERE id = ?");
+            $stmt->execute([$archivedId]);
+
+            $pdo->commit();
+            echo json_encode([
+                'success' => true,
+                'id' => $newId,
+                'text' => $archived['text']
+            ]);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        }
         exit;
     }
 

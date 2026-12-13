@@ -257,11 +257,16 @@ try {
     margin: 0 0 22px;
     letter-spacing: 0.3px;
   }
+  .sentence-mode-controls {
+    display: flex;
+    gap: 10px;
+    margin: 0 0 20px;
+  }
   .archive-mode-toggle {
     display: block;
-    width: 100%;
+    flex: 1;
     padding: 5px 12px;
-    margin: 0 0 20px;
+    margin: 0;
     border: 1px solid #1a3a5c;
     border-radius: 6px;
     background: #fff;
@@ -274,6 +279,51 @@ try {
   .archive-mode-toggle[aria-pressed="true"] {
     background: #1a3a5c;
     color: #fff;
+  }
+  .archive-popup {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(13, 27, 42, .72);
+  }
+  .archive-popup[hidden] { display: none; }
+  .archive-popup-dialog {
+    width: min(680px, 100%);
+    max-height: 75vh;
+    overflow: auto;
+    padding: 24px;
+    border-radius: 14px;
+    background: #f6fbff;
+    box-shadow: 0 18px 55px rgba(0, 0, 0, .35);
+  }
+  .archive-popup-title {
+    margin: 0 0 16px;
+    color: #1a3a5c;
+    font-size: 20px;
+  }
+  .archive-popup-item {
+    width: 100%;
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    border: 1px solid #b8d6e8;
+    border-radius: 8px;
+    background: #fff;
+    color: #1a3a5c;
+    text-align: left;
+    cursor: pointer;
+  }
+  .archive-popup-item:hover,
+  .archive-popup-item:focus {
+    border-color: #1a3a5c;
+    background: #e8f4fd;
+  }
+  .archive-popup-empty {
+    margin: 0;
+    color: #6b7f8d;
   }
 
   
@@ -601,7 +651,10 @@ try {
     <h1 class="basics-heading-top">Your life is a vacation with bits of non-mandatory hobby / self-improvement bouts - and fun ones</h1>
     <h1 class="basics-heading">Beautiful Basics to Deserve Tonight's Bedtime (even if very small quick task)</h1>
     <p class="hint-text">Double-click any sentence to edit it</p>
-    <button id="archive-mode-toggle" class="archive-mode-toggle" type="button" aria-pressed="false">Archive Mode</button>
+    <div class="sentence-mode-controls">
+      <button id="archive-mode-toggle" class="archive-mode-toggle" type="button" aria-pressed="false">Archive Mode</button>
+      <button id="replace-with-archive-toggle" class="archive-mode-toggle" type="button" aria-pressed="false">Replace With Archive</button>
+    </div>
     <div id="sentences-container">
       <p style="color:#8aafc7;">Loading…</p>
     </div>
@@ -921,6 +974,13 @@ try {
 
 </div><!-- /.gen_section -->
 
+<div id="archive-popup" class="archive-popup" hidden>
+  <div class="archive-popup-dialog" role="dialog" aria-modal="true" aria-labelledby="archive-popup-title">
+    <h2 id="archive-popup-title" class="archive-popup-title">Choose an archived sentence</h2>
+    <div id="archive-popup-list"></div>
+  </div>
+</div>
+
 <!-- ═══════════════════════════════════════════════════════
      SHARED EDITABLE LIST UTILITY
      Used by both the basics sentences and the book list.
@@ -1002,6 +1062,7 @@ try {
 
   const API = 'api/sentences.php';
   window.archiveMode = false;
+  window.replaceWithArchiveMode = false;
 
   function EditableList(cfg) {
     const container = document.getElementById(cfg.containerId);
@@ -1040,13 +1101,18 @@ try {
       if (cfg.multiline) span.style.whiteSpace = 'pre-line';
       span.title = 'Double-click to edit';
 
+      span.dataset.id = String(id);
       span.addEventListener('click', () => {
         if (window.archiveMode && cfg.type === 'sentences') {
           archiveSentence(span);
+        } else if (window.replaceWithArchiveMode && cfg.type === 'sentences') {
+          openArchivePopup(span);
         }
       });
       span.addEventListener('dblclick', () => {
-        if (!window.archiveMode) enterEdit(span, editRow, input);
+        if (!window.archiveMode && !window.replaceWithArchiveMode) {
+          enterEdit(span, editRow, input);
+        }
       });
 
       const editRow = document.createElement('div');
@@ -1100,6 +1166,66 @@ try {
       }
     }
 
+    async function openArchivePopup(span) {
+      if (span.dataset.replacing === 'true') return;
+
+      const popup = document.getElementById('archive-popup');
+      const list = document.getElementById('archive-popup-list');
+      popup.hidden = false;
+      list.innerHTML = '<p class="archive-popup-empty">Loading…</p>';
+
+      try {
+        const res = await fetch(API + '?type=sentences&action=archived');
+        const rows = await res.json();
+        list.innerHTML = '';
+        if (!rows.length) {
+          list.innerHTML = '<p class="archive-popup-empty">No archived sentences.</p>';
+          return;
+        }
+        rows.forEach(row => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'archive-popup-item';
+          item.textContent = row.text;
+          item.addEventListener('click', () => replaceSentence(span, row.id));
+          list.appendChild(item);
+        });
+      } catch (e) {
+        list.innerHTML = '<p class="archive-popup-empty">Could not load archived sentences.</p>';
+      }
+    }
+
+    async function replaceSentence(span, archivedId) {
+      if (span.dataset.replacing === 'true') return;
+
+      span.dataset.replacing = 'true';
+      const popup = document.getElementById('archive-popup');
+      popup.hidden = true;
+      try {
+        const res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'sentences',
+            action: 'replace',
+            id: Number(span.dataset.id),
+            archivedId
+          })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          alert('Replace failed: ' + (data.error || 'unknown error'));
+          return;
+        }
+        span.textContent = data.text;
+        span.dataset.id = String(data.id);
+      } catch (e) {
+        alert('Network error – could not replace sentence.');
+      } finally {
+        delete span.dataset.replacing;
+      }
+    }
+
     function enterEdit(span, editRow, input) {
       span.style.display    = 'none';
       editRow.style.display = 'flex';
@@ -1123,7 +1249,7 @@ try {
         const res  = await fetch(API, {
           method:  'POST',
           headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({ type: cfg.type, id, text: newText })
+          body:    JSON.stringify({ type: cfg.type, id: Number(span.dataset.id), text: newText })
         });
         const data = await res.json();
         if (data.success) {
@@ -1147,9 +1273,31 @@ try {
   document.addEventListener('DOMContentLoaded', () => {
 
     const archiveModeToggle = document.getElementById('archive-mode-toggle');
+    const replaceWithArchiveToggle = document.getElementById('replace-with-archive-toggle');
     archiveModeToggle.addEventListener('click', () => {
       window.archiveMode = !window.archiveMode;
       archiveModeToggle.setAttribute('aria-pressed', String(window.archiveMode));
+      if (window.archiveMode) {
+        window.replaceWithArchiveMode = false;
+        replaceWithArchiveToggle.setAttribute('aria-pressed', 'false');
+      }
+    });
+    replaceWithArchiveToggle.addEventListener('click', () => {
+      window.replaceWithArchiveMode = !window.replaceWithArchiveMode;
+      replaceWithArchiveToggle.setAttribute('aria-pressed', String(window.replaceWithArchiveMode));
+      if (window.replaceWithArchiveMode) {
+        window.archiveMode = false;
+        archiveModeToggle.setAttribute('aria-pressed', 'false');
+      }
+    });
+
+    
+    const archivePopup = document.getElementById('archive-popup');
+    archivePopup.addEventListener('click', event => {
+      if (event.target === archivePopup) archivePopup.hidden = true;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') archivePopup.hidden = true;
     });
 
     const libraryImages = ['images/library1.png', 'images/library2.png', 'images/library3.png', 'images/library4.png', 'images/library5.png'];
