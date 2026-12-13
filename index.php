@@ -303,6 +303,25 @@ try {
     display: inline-block;
     transition: color .2s, background .2s;
   }
+
+    .first-sentence-only {
+        text-align: left;
+        border: 3px solid #e2e8f0;
+        border-top: 3px solid #4169e1;
+        border-left: 3px solid #4169e1;
+        border-radius: 10px;
+        padding: 20px;
+        font-size: 22px;
+        font-weight: 700;
+        color: black;
+        background: white;
+        line-height: 1.55;
+        cursor: pointer;
+        border-radius: 10px;
+        display: inline-block;
+        transition: color .2s, background .2s;
+    }
+
   .pri-sentence-text-blue {
     border: 6px green solid;
     font-size: 22px;
@@ -582,7 +601,7 @@ try {
     <h1 class="basics-heading-top">Your life is a vacation with bits of non-mandatory hobby / self-improvement bouts - and fun ones</h1>
     <h1 class="basics-heading">Beautiful Basics to Deserve Tonight's Bedtime (even if very small quick task)</h1>
     <p class="hint-text">Double-click any sentence to edit it</p>
-    <button id="archive-mode-toggle" class="archive-mode-toggle" type="button" aria-pressed="false">archive mode</button>
+    <button id="archive-mode-toggle" class="archive-mode-toggle" type="button" aria-pressed="false">Archive Mode</button>
     <div id="sentences-container">
       <p style="color:#8aafc7;">Loading…</p>
     </div>
@@ -1007,15 +1026,16 @@ try {
     function buildItem({ id, text }) {
       const wrap = document.createElement(cfg.itemTag);
       wrap.className = cfg.itemClass;
-
-      
+     
       const span = document.createElement('span');
-      // if type begins with "aaa" then use priTextClass, else use textClass
-      span.className = text.startsWith('Thank you')
-        ? cfg.blueTextClass
-        : text.startsWith('Focus:')
-          ? cfg.priTextClass
-          : cfg.textClass;
+      span.className = cfg.type === 'sentences' && container.children.length === 0
+        ? cfg.firstSentence
+        : text.startsWith('Thank you')
+          ? cfg.blueTextClass
+          : text.startsWith('Focus:')
+            ? cfg.priTextClass
+            : cfg.textClass;
+
       span.textContent = text;
       if (cfg.multiline) span.style.whiteSpace = 'pre-line';
       span.title = 'Double-click to edit';
@@ -1154,6 +1174,7 @@ try {
       textClass   : 'sentence-text',
       priTextClass   : 'pri-sentence-text',
       blueTextClass   : 'pri-sentence-text-blue',
+      firstSentence:  'first-sentence-only',
       editClass   : 'sentence-edit-row',
       inputClass  : 'sentence-input',
       btnClass    : 'save-btn',
