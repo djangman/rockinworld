@@ -198,6 +198,7 @@ try {
 }
 
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -224,7 +225,9 @@ try {
   .watchlist-group { margin-top: 24px; }
   .watchlist-group h3 { margin: 0 0 12px; color: #fff; font-size: 19px; }
   .watchlist-items { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
-  .watchlist-chip { padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600; }
+  .watchlist-chip { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 8px 10px 8px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: rgba(255,255,255,.12); font-weight: 600; }
+  .watchlist-chip-label { overflow-wrap: anywhere; }
+  .watchlist-move { padding: 5px 9px; font-size: 12px; white-space: nowrap; }
   .watchlist-edit-item { display: flex; align-items: center; gap: 8px; width: 100%; }
   .watchlist-input, .watchlist-add-input {
     min-width: 0; padding: 9px 12px; border: 1px solid rgba(255,255,255,.65);
@@ -1430,7 +1433,29 @@ try {
           const element = document.createElement('li');
           if (!editing) {
             element.className = 'watchlist-chip';
-            element.textContent = row.item;
+            const label = document.createElement('span');
+            label.className = 'watchlist-chip-label';
+            label.textContent = row.item;
+
+            const targetPriority = group.priority === 1 ? 0 : 1;
+            const targetName = targetPriority === 1 ? 'Watch Soon' : 'Other Shows & Movies';
+            const move = document.createElement('button');
+            move.className = 'watchlist-control watchlist-move';
+            move.type = 'button';
+            move.textContent = 'Move';
+            move.setAttribute('aria-label', 'Move ' + row.item + ' to ' + targetName);
+            move.title = 'Move to ' + targetName;
+            move.addEventListener('click', function () {
+              const movedItems = items.map(function (item) {
+                return item.id === row.id
+                  ? { id: item.id, item: item.item, priority: targetPriority }
+                  : item;
+              });
+              save(movedItems, row.item + ' moved to ' + targetName + '.');
+            });
+
+            element.appendChild(label);
+            element.appendChild(move);
           } else {
             element.className = 'watchlist-edit-item';
             const input = document.createElement('input');
@@ -1473,8 +1498,8 @@ try {
     }
 
     
-    async function save() {
-      const submittedItems = collectEditorItems();
+    async function save(nextItems, successMessage) {
+      const submittedItems = nextItems || collectEditorItems();
       if (submittedItems.some(function (row) {
         return !row.item || Array.from(row.item).length > 100;
       })) {
@@ -1502,7 +1527,7 @@ try {
           return { id: Number(row.id), item: String(row.item), priority: Number(row.priority) === 1 ? 1 : 0 };
         });
         editing = false;
-        status.textContent = '';
+        status.textContent = successMessage || '';
         render();
       } catch (error) {
         status.textContent = error.message || 'Could not save the watchlist.';

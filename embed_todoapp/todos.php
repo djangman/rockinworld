@@ -180,6 +180,7 @@ $todos_types = [
       <button type="button" class="td-clear" id="td-clear-btn" disabled title="Delete every to-do that is marked done">
         <span aria-hidden="true">🧹</span><span id="td-clear-label">Delete completed</span>
       </button>
+      <button type="button" class="td-btn" id="td-long-term-btn" aria-pressed="false">Show Long Term</button>
     </div>
   </div>
   <div id="td-errors" aria-live="assertive"></div>
@@ -252,12 +253,14 @@ $todos_types = [
   var bottomAddBtn = document.getElementById('td-add-btn-bottom');
   var clearBtn = document.getElementById('td-clear-btn');
   var clearLabel = document.getElementById('td-clear-label');
+  var longTermBtn = document.getElementById('td-long-term-btn');
   var refreshBtn = document.getElementById('td-refresh-btn');
   var updatedEl = document.getElementById('td-updated');
   var secs = {};
   TYPES.forEach(function (t) { secs[t] = document.getElementById('td-sec-' + t); });
   var todos = [];
   var expanded = {};   // todo id -> true while its subtask panel is open
+  var showLongTerm = false;
 
   /* ---------- sort order: items are sorted by their "when" value ---------- */
   var todos_when_options_sort_order = {
@@ -594,6 +597,12 @@ $todos_types = [
     });
   }
   clearBtn.addEventListener('click', clearDone);
+  longTermBtn.addEventListener('click', function () {
+    showLongTerm = !showLongTerm;
+    longTermBtn.textContent = showLongTerm ? 'Hide Long Term' : 'Show Long Term';
+    longTermBtn.setAttribute('aria-pressed', showLongTerm ? 'true' : 'false');
+    render();
+  });
 
   /* ---------- subtasks ---------- */
   function badgeText(t) {
@@ -868,6 +877,7 @@ $todos_types = [
   }
 
   
+  
   function refreshSections() {
     TYPES.forEach(function (type) {
       var sec = secs[type];
@@ -883,7 +893,8 @@ $todos_types = [
       var sec = secs[type];
       Array.prototype.slice.call(sec.querySelectorAll('tr.td-row, tr.td-sub')).forEach(function (r) { r.remove(); });
       todos.forEach(function (t) {
-        if (t.todo_type !== type) { return; }
+        if (t.todo_type !== type ||
+          (!showLongTerm && (t.todo_when === 'Sold House' || t.todo_when === 'New PC'))) { return; }
         sec.appendChild(buildRow(t));
         if (expanded[t.id]) { sec.appendChild(buildSubRow(t)); }
       });
