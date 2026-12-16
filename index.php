@@ -325,6 +325,17 @@ try {
     margin: 0;
     color: #6b7f8d;
   }
+  .archive-popup-cancel {
+    display: block;
+    margin: 16px 0 0 auto;
+    padding: 8px 14px;
+    border: 1px solid #1a3a5c;
+    border-radius: 6px;
+    background: #fff;
+    color: #1a3a5c;
+    font-weight: 700;
+    cursor: pointer;
+  }
 
   
   .sentence-item { margin-bottom: 18px; }
@@ -978,6 +989,7 @@ try {
   <div class="archive-popup-dialog" role="dialog" aria-modal="true" aria-labelledby="archive-popup-title">
     <h2 id="archive-popup-title" class="archive-popup-title">Choose an archived sentence</h2>
     <div id="archive-popup-list"></div>
+    <button id="archive-popup-cancel" class="archive-popup-cancel" type="button">Cancel</button>
   </div>
 </div>
 
@@ -1293,11 +1305,18 @@ try {
 
     
     const archivePopup = document.getElementById('archive-popup');
+    const archivePopupCancel = document.getElementById('archive-popup-cancel');
+    const cancelArchivePopup = () => {
+      archivePopup.hidden = true;
+      window.replaceWithArchiveMode = false;
+      replaceWithArchiveToggle.setAttribute('aria-pressed', 'false');
+    };
+    archivePopupCancel.addEventListener('click', cancelArchivePopup);
     archivePopup.addEventListener('click', event => {
-      if (event.target === archivePopup) archivePopup.hidden = true;
+      if (event.target === archivePopup) cancelArchivePopup();
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') archivePopup.hidden = true;
+      if (event.key === 'Escape' && !archivePopup.hidden) cancelArchivePopup();
     });
 
     const libraryImages = ['images/library1.png', 'images/library2.png', 'images/library3.png', 'images/library4.png', 'images/library5.png'];
@@ -1308,10 +1327,6 @@ try {
         linear-gradient(rgba(13, 27, 42, 0.01), rgba(13, 27, 42, 0.78)),
         url('${randomImage}')
     `;
-
-
-
-    
 
     EditableList({
       type        : 'sentences',
